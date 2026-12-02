@@ -23,7 +23,7 @@ import urllib.request
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from datetime import datetime
+from datetime import datetime, timezone
 from http.cookies import SimpleCookie
 from io import BytesIO
 from pathlib import Path
@@ -1472,10 +1472,15 @@ class FlightRouteStore:
             url,
             headers={"User-Agent": USER_AGENT, "x-apikey": self.api_key},
         )
-        event = {"callsign": ident}
+        event = {"source": "FlightAware AeroAPI", "callsign": ident}
         if not hasattr(self._lookup_local, "aeroapi_requests"):
             self._lookup_local.aeroapi_requests = []
         self._lookup_local.aeroapi_requests.append(event)
+        event["endpoint"] = "/flights/{identifier}"
+        event["method"] = "GET"
+        event["endpoint_parameters"] = {"identifier": ident, "max_pages": 1}
+        event["started_at_utc"] = datetime.now(timezone.utc).isoformat()
+        request_started = time.monotonic()
         try:
             self._lookup_local.request_count = getattr(self._lookup_local, "request_count", 0) + 1
             self._lookup_local.provider_requests = getattr(self._lookup_local, "provider_requests", 0) + 1
@@ -1483,12 +1488,27 @@ class FlightRouteStore:
                 self._lookup_local.http_status = getattr(response, "status", None)
                 event["http_status"] = self._lookup_local.http_status
                 payload = json.load(response)
+                flights = payload.get("flights", [])
+                event["response_summary"] = {
+                    "flight_records": len(flights) if isinstance(flights, list) else 0,
+                    "airport_information_returned": any(
+                        isinstance(flight, dict) and (flight.get("origin") or flight.get("destination"))
+                        for flight in flights
+                    ) if isinstance(flights, list) else False,
+                }
         except urllib.error.HTTPError as exc:
             self._lookup_local.http_status = exc.code
             event["http_status"] = exc.code
+            event["error"] = str(exc.code)
             if exc.code in (401, 402, 403):
                 self._flightaware_disabled_until = time.time() + 3600
             raise
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            event["error"] = type(exc).__name__
+            raise
+        finally:
+            event["duration_seconds"] = round(max(0.0, time.monotonic() - request_started), 3)
+            event["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
         flights = payload.get("flights", [])
         return [flight for flight in flights if isinstance(flight, dict)] if isinstance(flights, list) else []
 
@@ -1614,7 +1634,15 @@ class FlightRouteStore:
             reverse=True,
         )
         winner = ranked[0]
-        return winner if self._candidate_score(winner, plane, callsign, registration) >= 130 else {}
+        score = self._candidate_score(winner, plane, callsign, registration)
+        if score < 130:
+            self._record_diagnostic({
+                "source": "FlightAware AeroAPI", "requested": True,
+                "reason": "candidate rejected by identity/position match scoring",
+                "candidate_score": round(score, 1),
+            })
+            return {}
+        return winner
 
     @staticmethod
     def _airport_code(airport: dict[str, Any]) -> str:
@@ -1682,9 +1710,20 @@ class FlightRouteStore:
         )
         self._lookup_local.request_count = getattr(self._lookup_local, "request_count", 0) + 1
         self._lookup_local.provider_requests = getattr(self._lookup_local, "provider_requests", 0) + 1
-        with urllib.request.urlopen(request, timeout=6) as response:
-            self._lookup_local.http_status = getattr(response, "status", None)
-            body = response.read()
+        event = self._start_provider_event("ADSB.lol routeset", "/api/0/routeset", "POST",
+                                           {"callsign": callsign})
+        try:
+            with urllib.request.urlopen(request, timeout=6) as response:
+                self._lookup_local.http_status = getattr(response, "status", None)
+                body = response.read()
+            self._finish_provider_event(event, self._lookup_local.http_status,
+                                        {"response_bytes": len(body), "route_data_returned": bool(body.strip())})
+        except urllib.error.HTTPError as exc:
+            self._finish_provider_event(event, int(exc.code), error=f"HTTP {exc.code}")
+            raise
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            self._finish_provider_event(event, None, error=type(exc).__name__)
+            raise
         if not body.strip():
             return {}
         payload = json.loads(body)
@@ -1705,9 +1744,20 @@ class FlightRouteStore:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
         self._lookup_local.request_count = getattr(self._lookup_local, "request_count", 0) + 1
         self._lookup_local.provider_requests = getattr(self._lookup_local, "provider_requests", 0) + 1
-        with urllib.request.urlopen(request, timeout=6) as response:
-            self._lookup_local.http_status = getattr(response, "status", None)
-            body = response.read()
+        event = self._start_provider_event("ADSB.lol standing route", "/routes/{prefix}/{callsign}.json",
+                                           "GET", {"callsign": callsign, "prefix": callsign[:2]})
+        try:
+            with urllib.request.urlopen(request, timeout=6) as response:
+                self._lookup_local.http_status = getattr(response, "status", None)
+                body = response.read()
+            self._finish_provider_event(event, self._lookup_local.http_status,
+                                        {"response_bytes": len(body), "route_data_returned": bool(body.strip())})
+        except urllib.error.HTTPError as exc:
+            self._finish_provider_event(event, int(exc.code), error=f"HTTP {exc.code}")
+            raise
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            self._finish_provider_event(event, None, error=type(exc).__name__)
+            raise
         if not body.strip():
             return {}
         payload = json.loads(body)
@@ -1726,10 +1776,50 @@ class FlightRouteStore:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         self._lookup_local.request_count = getattr(self._lookup_local, "request_count", 0) + 1
         self._lookup_local.provider_requests = getattr(self._lookup_local, "provider_requests", 0) + 1
-        with urllib.request.urlopen(request, timeout=6) as response:
-            self._lookup_local.http_status = getattr(response, "status", None)
-            payload = json.load(response)
+        event = self._start_provider_event("ADSB.lol route", "/api/0/route/{callsign}/{aircraft-position}",
+                           "GET", {"callsign": callsign, "aircraft_position_used": True})
+        try:
+            with urllib.request.urlopen(request, timeout=6) as response:
+                self._lookup_local.http_status = getattr(response, "status", None)
+                payload = json.load(response)
+            self._finish_provider_event(event, self._lookup_local.http_status,
+                                        {"airport_codes_returned": payload.get("airport_codes")
+                                         if isinstance(payload, dict) else None,
+                                         "route_data_returned": bool(payload)})
+        except urllib.error.HTTPError as exc:
+            self._finish_provider_event(event, int(exc.code), error=f"HTTP {exc.code}")
+            raise
+        except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+            self._finish_provider_event(event, None, error=type(exc).__name__)
+            raise
         return payload if isinstance(payload, dict) else {}
+
+    def _start_provider_event(self, source: str, endpoint: str, method: str,
+                              parameters: dict[str, Any]) -> dict[str, Any]:
+        event = {
+            "source": source, "endpoint": endpoint, "method": method,
+            "endpoint_parameters": parameters,
+            "started_at_utc": datetime.now(timezone.utc).isoformat(),
+            "_started_monotonic": time.monotonic(),
+        }
+        events = getattr(self._lookup_local, "request_events", None)
+        if events is None:
+            events = []
+            self._lookup_local.request_events = events
+        events.append(event)
+        return event
+
+    @staticmethod
+    def _finish_provider_event(event: dict[str, Any], status: int | None,
+                               summary: dict[str, Any] | None = None, error: str = "") -> None:
+        started = event.pop("_started_monotonic", time.monotonic())
+        event["http_status"] = status
+        event["duration_seconds"] = round(max(0.0, time.monotonic() - started), 3)
+        event["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+        if summary:
+            event["response_summary"] = summary
+        if error:
+            event["error"] = error
 
     @staticmethod
     def _vrs_airport_code(airport: dict[str, Any]) -> str:
@@ -1893,7 +1983,10 @@ class FlightRouteStore:
                 self._failure_counts.pop(key, None)
 
     def _set_debug(self, debug: dict[str, Any]) -> None:
-        started_at = debug.pop("_started_at", None)
+        # Preserve the internal timer while publishing intermediate decisions.
+        # Public snapshots omit it, so final duration must also use the local
+        # lookup start value rather than expect it back from a snapshot.
+        started_at = debug.get("_started_at")
         if started_at is not None:
             debug["elapsed_seconds"] = round(max(0.0, time.monotonic() - started_at), 3)
         debug["provider_request_count"] = int(getattr(self._lookup_local, "provider_requests", 0))
@@ -1904,11 +1997,19 @@ class FlightRouteStore:
                 attempt["requests"] = json.loads(json.dumps(
                     getattr(self._lookup_local, "aeroapi_requests", []), default=str,
                 ))
+        debug["request_events"] = json.loads(json.dumps(
+            list(getattr(self._lookup_local, "request_events", []))
+            + list(getattr(self._lookup_local, "aeroapi_requests", [])), default=str,
+        ))[:32]
+        if started_at is not None:
+            debug["resolution_completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+            debug["resolution_duration_seconds"] = debug["elapsed_seconds"]
         if any(attempt.get("requested") for attempt in debug.get("attempts", [])):
             debug["lookup_id"] = secrets.token_hex(16)
         with self._debug_lock:
-            self._debug = json.loads(json.dumps(debug, default=str))
-            snapshot = self._debug
+            snapshot = json.loads(json.dumps(debug, default=str))
+            snapshot.pop("_started_at", None)
+            self._debug = snapshot
             identity_key = f"{debug.get('callsign', '')}|{debug.get('registration', '')}"
             self._debug_by_identity[identity_key] = snapshot
             while len(self._debug_by_identity) > 256:
@@ -1955,13 +2056,19 @@ class FlightRouteStore:
     def cached_route(self, plane: dict[str, Any] | None) -> dict[str, Any]:
         callsign = self.callsign(plane)
         registration = self.registration(plane)
+        started_at = time.monotonic()
         debug: dict[str, Any] = {
             "callsign": callsign,
             "original_callsign": callsign,
             "alternative_callsign": self._alternative_callsign(callsign),
+            "alternative_identifier_decision": (
+                "No leading-zero variant matched the callsign format."
+                if not self._alternative_callsign(callsign) else
+                "A leading-zero variant was generated from the numeric callsign suffix and eligible providers are tried after the original identifier."
+            ),
             "registration": registration,
             "attempts": [],
-            "_started_at": time.monotonic(),
+            "_started_at": started_at,
         }
         if not callsign and not registration:
             debug["decision"] = "No usable callsign or registration"
@@ -1970,9 +2077,13 @@ class FlightRouteStore:
         key = self._cache_key(plane)
         cached_entry = self._cached_route(key, registration)
         if not cached_entry:
+            debug["decision"] = "No cached route is available"
+            self._set_debug(debug)
             return {}
         _, cached = cached_entry
         if not cached.get("origin") or not cached.get("destination"):
+            debug["decision"] = "Cached route has no usable airport pair"
+            self._set_debug(debug)
             return {}
         with self._lock:
             plausible, detail = self._plausibility(cached, plane)
@@ -2006,8 +2117,11 @@ class FlightRouteStore:
         self._lookup_local.request_count = 0
         self._lookup_local.http_status = None
         self._lookup_local.aeroapi_requests = []
+        self._lookup_local.request_events = []
         self._lookup_local.diagnostics = []
         self._lookup_local.provider_requests = 0
+        started_at = time.monotonic()
+        started_at_utc = datetime.now(timezone.utc).isoformat()
         callsign = self.callsign(plane)
         registration = self.registration(plane)
         position = self._plane_position(plane)
@@ -2015,14 +2129,24 @@ class FlightRouteStore:
             "callsign": callsign,
             "original_callsign": callsign,
             "alternative_callsign": self._alternative_callsign(callsign),
+            "alternative_identifier_decision": (
+                "No leading-zero variant matched the callsign format."
+                if not self._alternative_callsign(callsign) else
+                "A leading-zero variant was generated from the numeric callsign suffix and eligible providers are tried after the original identifier."
+            ),
             "registration": registration,
             "position": {"latitude": position[0], "longitude": position[1]} if position else None,
             "flightaware_configured": bool(self.api_key),
             "attempts": [],
-            "_started_at": time.monotonic(),
+            "resolution_started_at_utc": started_at_utc,
+            "_started_at": started_at,
         }
         if not callsign and not (self.api_key and registration) and not self.can_lookup(plane):
-            debug["decision"] = "No usable ATC callsign"
+            debug["attempts"].append({
+                "source": "route identifier eligibility", "requested": False,
+                "skipped": True, "reason": "no usable callsign or configured registration lookup",
+            })
+            debug["decision"] = "No route-capable identifier is available; airports remain unknown."
             self._set_debug(debug)
             return {}
 
@@ -2043,6 +2167,9 @@ class FlightRouteStore:
                     "route": cached.get("route"), "route_source": cached.get("route_source"),
                     "age_seconds": round(age, 1),
                     "accepted": age < self.ttl_seconds and plausible,
+                    "cache_decision": "accepted" if age < self.ttl_seconds and plausible else
+                    "expired" if age >= self.ttl_seconds else "geographically rejected",
+                    "age_seconds": round(age, 1),
                     "validation": detail,
                 }
                 debug["attempts"].append(cache_attempt)
@@ -2066,8 +2193,18 @@ class FlightRouteStore:
                     "source": "negative cache", "requested": False, "skipped": True,
                     "reason": "route retry backoff",
                     "retry_in_seconds": retry_status["retry_in_seconds"],
+                    "retry_eligible_at": retry_status["retry_at_epoch"],
+                    "retry_delay_seconds": retry_status["retry_delay_seconds"],
+                    "failure_count": retry_status["failure_count"],
                 })
                 debug["decision"] = f"Recent route lookup failed; cooldown {debug['retry_in_seconds']}s, waiting before retry"
+                debug["retry_decision"] = {
+                    "eligible": False,
+                    "retry_at_epoch": retry_status["retry_at_epoch"],
+                    "retry_in_seconds": retry_status["retry_in_seconds"],
+                    "failure_count": retry_status["failure_count"],
+                    "provider_available": retry_status["provider_available"],
+                }
                 debug["attempts"].append({
                     "source": "negative cache",
                     "callsign": callsign,
@@ -2076,6 +2213,7 @@ class FlightRouteStore:
                     "reason": "route retry backoff",
                     "retry_in_seconds": debug["retry_in_seconds"],
                     "retry_delay_seconds": debug["retry_delay_seconds"],
+                    "retry_eligible_at": retry_status["retry_at_epoch"],
                 })
                 self._set_debug(debug)
                 return {}
@@ -2087,6 +2225,8 @@ class FlightRouteStore:
                     flight = {}
                     debug["attempts"].append({
                         "source": "FlightAware AeroAPI", "callsign": callsign,
+                        "endpoint": "/flights/{identifier}", "method": "GET",
+                        "endpoint_parameters": {"identifier": callsign, "max_pages": 1},
                         "airport_information_returned": False,
                         "geographical_validation_passed": None, "accepted": False,
                         "error": type(exc).__name__, "reason": "provider request failed",
@@ -2094,13 +2234,40 @@ class FlightRouteStore:
                         "request_count": self._lookup_local.request_count,
                         "http_status": self._lookup_local.http_status,
                     })
+                if self.api_key and not any(item.get("source") == "FlightAware AeroAPI"
+                                             for item in debug["attempts"]):
+                    for request in self._lookup_local.aeroapi_requests:
+                        debug["attempts"].append({
+                            "source": "FlightAware AeroAPI",
+                            "callsign": request.get("callsign"),
+                            "endpoint": request.get("endpoint"),
+                            "method": request.get("method"),
+                            "endpoint_parameters": request.get("endpoint_parameters", {}),
+                            "requested": True, "request_count": 1,
+                            "http_status": request.get("http_status"),
+                            "started_at_utc": request.get("started_at_utc"),
+                            "completed_at_utc": request.get("completed_at_utc"),
+                            "duration_seconds": request.get("duration_seconds"),
+                            "response_summary": request.get("response_summary", {}),
+                            "error": request.get("error"),
+                            "accepted": False,
+                            "reason": request.get("error") or "provider response had no matching flight",
+                        })
                 route = self._normalise_flightaware(flight) if flight else {}
                 if route:
                     plausible, detail = self._plausibility(route, plane)
                     debug["attempts"].append({
                         "source": "FlightAware AeroAPI",
                         "callsign": callsign,
+                        "endpoint": "/flights/{identifier}", "method": "GET",
+                        "endpoint_parameters": {"identifier": callsign, "max_pages": 1},
                         "airport_information_returned": True,
+                        "raw": {
+                            "airport_codes": "-".join(
+                                str(code) for code in (route.get("origin"), route.get("destination")) if code
+                            ),
+                            "airports": [],
+                        },
                         "geographical_validation_passed": plausible,
                         "route": route.get("route"),
                         "commercial_flight": route.get("commercial_flight"),
@@ -2108,7 +2275,7 @@ class FlightRouteStore:
                         "validation": detail,
                         "reason": detail["reason"],
                         "requested": bool(self._lookup_local.request_count),
-                        "request_count": self._lookup_local.request_count,
+                        "request_count": len(getattr(self._lookup_local, "aeroapi_requests", [])),
                         "http_status": self._lookup_local.http_status,
                     })
                     if plausible:
@@ -2117,74 +2284,126 @@ class FlightRouteStore:
                         self._set_debug(debug)
                         return route
                 elif flight:
+                    airport_codes = [
+                        (flight.get(key) or {}).get("code_iata")
+                        or (flight.get(key) or {}).get("code_icao")
+                        or (flight.get(key) or {}).get("code")
+                        for key in ("origin", "destination")
+                        if isinstance(flight.get(key), dict)
+                    ]
                     debug["attempts"].append({
                         "source": "FlightAware AeroAPI", "callsign": callsign,
+                        "endpoint": "/flights/{identifier}", "method": "GET",
+                        "endpoint_parameters": {"identifier": callsign, "max_pages": 1},
                         "airport_information_returned": bool(flight.get("origin") or flight.get("destination")),
                         "geographical_validation_passed": None, "accepted": False,
                         "reason": "flight had no usable airport pair",
+                        "raw": {"airport_codes": "-".join(str(code) for code in airport_codes if code)},
                         "requested": bool(self._lookup_local.request_count),
-                        "request_count": self._lookup_local.request_count,
+                        "request_count": len(getattr(self._lookup_local, "aeroapi_requests", [])),
                         "http_status": self._lookup_local.http_status,
                     })
                 elif not any(attempt.get("source") == "FlightAware AeroAPI" for attempt in debug["attempts"]):
                     debug["attempts"].append({
                         "source": "FlightAware AeroAPI", "callsign": callsign,
+                        "endpoint": "/flights/{identifier}", "method": "GET",
+                        "endpoint_parameters": {"identifier": callsign, "max_pages": 1},
                         "requested": bool(self._lookup_local.request_count),
-                        "request_count": self._lookup_local.request_count,
+                        "request_count": len(getattr(self._lookup_local, "aeroapi_requests", [])),
                         "http_status": self._lookup_local.http_status, "accepted": False,
                         "reason": "no matching flight returned",
                     })
             else:
-                debug["attempts"].append({"source": "FlightAware AeroAPI", "skipped": True, "reason": "no API key configured"})
+                debug["attempts"].append({
+                    "source": "FlightAware AeroAPI", "callsign": callsign,
+                    "requested": False, "skipped": True,
+                    "reason": "provider unavailable: no API key configured",
+                })
 
+            # Try the standing route, routeset, then the position-aware route lookup.
             free_route_attempts = (
-                ("ADSB.lol standing route", self._adsblol_standing),
-                ("ADSB.lol routeset", self._adsblol_routeset),
-                ("ADSB.lol route", self._adsblol),
+                ("ADSB.lol standing route", self._adsblol_standing,
+                 "/routes/{prefix}/{callsign}.json", "GET"),
+                ("ADSB.lol routeset", self._adsblol_routeset,
+                 "/api/0/routeset", "POST"),
+                ("ADSB.lol route", self._adsblol,
+                 "/api/0/route/{callsign}/{aircraft-position}", "GET"),
             )
             lookup_callsigns = [callsign]
             if debug["alternative_callsign"]:
                 lookup_callsigns.append(debug["alternative_callsign"])
             for lookup_callsign in lookup_callsigns:
-                for source_name, lookup in free_route_attempts:
+                for source_name, lookup, endpoint, method in free_route_attempts:
                     attempt: dict[str, Any] = {
                         "source": source_name,
                         "callsign": lookup_callsign,
+                        "started_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "endpoint": endpoint,
+                        "method": method,
+                        "endpoint_parameters": {
+                            "callsign": lookup_callsign,
+                            **({"prefix": lookup_callsign[:2]} if source_name == "ADSB.lol standing route" else {}),
+                            **({"aircraft_position_used": True} if source_name == "ADSB.lol route" else {}),
+                        },
                         "airport_information_returned": False,
                         "geographical_validation_passed": None,
                         "accepted": False,
                     }
                     if not lookup_callsign:
-                        attempt.update(skipped=True, reason="no usable ATC callsign")
+                        attempt.update(skipped=True, requested=False, reason="no usable ATC callsign")
+                        debug["attempts"].append(attempt)
+                        continue
+                    if (source_name == "ADSB.lol standing route"
+                            and not ADSLOL_STANDING_CALLSIGN_RE.fullmatch(lookup_callsign)):
+                        attempt.update(
+                            skipped=True, requested=False,
+                            reason="standing-route provider requires a 3-12 character alphanumeric callsign",
+                        )
+                        debug["attempts"].append(attempt)
+                        continue
+                    if (source_name in ("ADSB.lol routeset", "ADSB.lol route")
+                            and self._plane_position(plane) is None):
+                        attempt.update(
+                            skipped=True, requested=False,
+                            reason="aircraft has no valid live position",
+                        )
                         debug["attempts"].append(attempt)
                         continue
                     debug["attempts"].append(attempt)
                     cooldown_key = "standing" if source_name == "ADSB.lol standing route" else "api"
                     if time.time() < self._adsblol_disabled_until[cooldown_key]:
+                        cooldown_seconds = max(0, int(math.ceil(
+                            self._adsblol_disabled_until[cooldown_key] - time.time()
+                        )))
                         self._record_diagnostic({
                             "source": source_name, "requested": False, "skipped": True,
                             "reason": "provider cooldown",
-                            "cooldown_seconds": max(0, int(math.ceil(
-                                self._adsblol_disabled_until[cooldown_key] - time.time()
-                            ))),
+                            "cooldown_seconds": cooldown_seconds,
+                            "retry_at_epoch": self._adsblol_disabled_until[cooldown_key],
                         })
                         attempt.update(
                             skipped=True,
                             requested=False,
                             reason="ADSB.lol provider cooldown",
-                            cooldown_seconds=max(0, int(math.ceil(
-                                self._adsblol_disabled_until[cooldown_key] - time.time()
-                            ))),
+                            cooldown_seconds=cooldown_seconds,
+                            retry_at_epoch=self._adsblol_disabled_until[cooldown_key],
                         )
                         continue
                     self._lookup_local.http_status = None
                     raw: dict[str, Any] = {}
+                    provider_started = time.monotonic()
                     try:
                         self._lookup_local.request_count = 0
                         self._lookup_local.http_status = None
                         raw = lookup(lookup_callsign, plane)
                     except urllib.error.HTTPError as exc:
-                        attempt.update(error=type(exc).__name__, reason="provider request failed")
+                        attempt["duration_seconds"] = round(max(0.0, time.monotonic() - provider_started), 3)
+                        attempt["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+                        attempt.update(
+                            error=type(exc).__name__, reason=f"provider returned HTTP {exc.code}",
+                            requested=bool(self._lookup_local.request_count),
+                            request_count=self._lookup_local.request_count,
+                        )
                         attempt["http_status"] = int(exc.code)
                         retry = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
                         if exc.code in (403, 429) or retry is not None:
@@ -2195,8 +2414,15 @@ class FlightRouteStore:
                             "http_status": int(exc.code), "error": type(exc).__name__,
                             "reason": "provider request failed",
                         })
+                        continue
                     except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
-                        attempt.update(error=type(exc).__name__, reason="provider request failed")
+                        attempt["duration_seconds"] = round(max(0.0, time.monotonic() - provider_started), 3)
+                        attempt["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+                        attempt.update(
+                            error=type(exc).__name__, reason="provider request failed",
+                            requested=bool(self._lookup_local.request_count),
+                            request_count=self._lookup_local.request_count,
+                        )
                         if isinstance(exc, urllib.error.HTTPError):
                             attempt["http_status"] = exc.code
                             retry = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
@@ -2215,6 +2441,8 @@ class FlightRouteStore:
                         self._record_diagnostic(diagnostic)
                         continue
                     else:
+                        attempt["duration_seconds"] = round(max(0.0, time.monotonic() - provider_started), 3)
+                        attempt["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
                         attempt["requested"] = bool(self._lookup_local.request_count)
                         attempt["request_count"] = self._lookup_local.request_count
                         if self._lookup_local.http_status is not None:
@@ -2256,11 +2484,16 @@ class FlightRouteStore:
                         ] if isinstance(raw.get("_airports"), list) else [],
                     }
                     if not route:
-                        attempt["reason"] = f"{source_name} returned no usable airport pair"
+                        returned_codes = [value for value in airport_codes if value]
+                        attempt["reason"] = (
+                            f"provider returned no usable airport pair; airport codes: {', '.join(map(str, returned_codes))}"
+                            if returned_codes else f"{source_name} returned no usable airport pair"
+                        )
                         self._record_diagnostic({
                             "source": source_name,
                             "requested": bool(attempt.get("requested")),
                             "reason": attempt["reason"],
+                            "airport_codes": returned_codes,
                             "http_status": attempt.get("http_status"),
                         })
                         continue
@@ -2293,18 +2526,36 @@ class FlightRouteStore:
                 ROUTE_RETRY_MAX_SECONDS,
                 ROUTE_RETRY_BASE_SECONDS * (2 ** max(0, failure_count - 1)),
             )
+            debug["resolution_completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+            debug["resolution_duration_seconds"] = round(max(0.0, time.monotonic() - started_at), 3)
             debug.update({
                 "retry_delay_seconds": retry_delay,
                 "retry_at_epoch": failed_at + retry_delay,
                 "retry_in_seconds": retry_delay,
                 "failure_count": failure_count,
                 "eligible": False,
-                "decision": "No trustworthy route. Display N/A to N/A.",
+                "decision": self._resolution_conclusion(debug),
             })
             if getattr(self._lookup_local, "diagnostics", None):
                 debug["diagnostic_attempts"] = list(self._lookup_local.diagnostics[:64])
             self._set_debug(debug)
             return {}
+
+    @staticmethod
+    def _resolution_conclusion(debug: dict[str, Any]) -> str:
+        attempts = debug.get("attempts", [])
+        usable_pair = any(bool(attempt.get("airport_information_returned")) for attempt in attempts)
+        rejected_geographically = any(attempt.get("geographical_validation_passed") is False for attempt in attempts)
+        providers = [attempt for attempt in attempts if attempt.get("requested")]
+        skipped = [attempt for attempt in attempts if attempt.get("skipped")]
+        if rejected_geographically:
+            return "No trustworthy route: airport pairs were returned but rejected by geographical validation; route remains N/A to N/A."
+        if not usable_pair:
+            reason = "No provider returned a usable departure/destination airport pair"
+            if not providers and skipped:
+                reason += "; all eligible providers were skipped or unavailable"
+            return reason + "; no geographical route match could be evaluated, so route remains N/A to N/A."
+        return "Provider data did not produce a validated airport pair; route remains N/A to N/A."
 
 
 CONFIG_REQUIRED_PAGE = b"""<!doctype html>
@@ -2397,7 +2648,14 @@ PAGE = b"""<!doctype html>
     html,body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); }
     body { color:var(--white); font-family:"Segoe UI",Arial,sans-serif; cursor:default; -webkit-font-smoothing:antialiased; text-rendering:geometricPrecision; }
     html.cursor-hidden,html.cursor-hidden * { cursor:none !important; }
-    .wall { position:relative; width:100vw; height:100vh; padding:clamp(18px,2.4vw,52px); display:grid; grid-template-rows:auto 1fr auto; gap:clamp(14px,2vh,28px); background:radial-gradient(circle at 76% 48%,rgba(20,236,255,.075),transparent 28%),linear-gradient(145deg,#06121a 0%,var(--bg) 52%); }
+    .wall { position:relative; width:100vw; height:100vh; padding:clamp(18px,2.4vw,52px); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; gap:clamp(8px,1vw,14px); background:radial-gradient(circle at 76% 48%,rgba(20,236,255,.075),transparent 28%),linear-gradient(145deg,#06121a 0%,var(--bg) 52%); }
+    header,.content,footer { grid-column:1/-1; }
+    header { grid-row:1; }
+    .content { grid-row:2; }
+    footer { grid-row:3; }
+    .wall.radar-open,.wall.settings-open { grid-template-columns:minmax(0,1fr) minmax(280px,clamp(320px,29vw,560px)); }
+    .wall.radar-open { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); }
+    .wall.settings-open { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); }
     header,footer { display:flex; align-items:center; justify-content:space-between; }
     header { position:relative; z-index:1000; }
     .header-tools { display:flex; align-items:center; gap:clamp(14px,1.5vw,28px); transition:transform 220ms ease; }
@@ -2463,11 +2721,11 @@ PAGE = b"""<!doctype html>
     .live.rate_limited .live-dot, .live.provider_unavailable .live-dot, .live.reconnecting .live-dot { background:var(--amber); box-shadow:0 0 1em var(--amber); transform-origin:center; animation:reconnecting-led-pulse 1.25s ease-in-out infinite; }
     .live.last_known .live-dot, .live.position_unavailable .live-dot, .live.queued .live-dot { background:var(--amber); box-shadow:0 0 1em var(--amber); }
     @keyframes reconnecting-led-pulse { 0%,100% { transform:scale(.72); opacity:.72; box-shadow:0 0 .5em rgba(255,176,32,.52); } 50% { transform:scale(1.18); opacity:1; box-shadow:0 0 1.4em rgba(255,176,32,.98); } }
-    .content { min-height:0; display:grid; grid-template-columns:minmax(0,1fr); gap:clamp(14px,1.3vw,24px); }
-    .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); }
-    main { position:relative; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:1fr; overflow:visible; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.34); }
-    .information { position:relative; min-width:0; padding:clamp(26px,4vw,76px); display:flex; flex-direction:column; justify-content:space-between; }
-    .flight-heading { position:relative; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:clamp(28px,3.4vw,64px); }
+    .content { min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:clamp(8px,1vw,14px); }
+    .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); grid-template-rows:minmax(0,1fr) auto; }
+    main { position:relative; z-index:1; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:1fr; overflow:visible; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.34); }
+    .information { position:relative; z-index:2; min-width:0; padding:clamp(26px,4vw,76px); display:flex; flex-direction:column; justify-content:space-between; }
+    .flight-heading { position:relative; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:clamp(28px,3.4vw,64px); }
     .flight-copy { position:relative; z-index:2; min-width:0; }
     .callsign { overflow:visible; color:var(--white); font-size:clamp(64px,10.5vw,198px); font-weight:800; letter-spacing:-.065em; line-height:.88; white-space:nowrap; display:flex; align-items:center; gap:.12em; }
     .callsign.route-known { font-size:clamp(64px,7.2vw,138px); }
@@ -2482,27 +2740,28 @@ PAGE = b"""<!doctype html>
     .identity { margin-top:clamp(12px,1.45vh,23px); min-width:0; width:100%; display:flex; flex-direction:column; gap:.24em; }
     .registration { display:block; width:100%; min-width:0; overflow:hidden; white-space:nowrap; color:var(--muted); font-size:clamp(22px,2.5vw,44px); font-weight:700; letter-spacing:.1em; }
     .aircraft-name { color:var(--white); font-size:clamp(17px,1.55vw,28px); font-weight:650; letter-spacing:.065em; }
-    .route-visual { position:absolute; top:clamp(-126px,-13.5vh,-112px); right:0; width:clamp(530px,29.7vw,575px); height:clamp(430px,51vh,460px); overflow:visible; z-index:0; pointer-events:none; }
+    .route-visual { position:absolute; top:clamp(-126px,-13.5vh,-112px); right:clamp(10px,2vw,40px); width:clamp(530px,29.7vw,575px); height:clamp(430px,51vh,460px); overflow:visible; z-index:0; pointer-events:none; }
+    .wall.radar-open .route-visual,.wall.settings-open .route-visual { width:clamp(420px,25vw,520px); }
     .route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%); width:100%; height:clamp(92px,10.5vh,108px); display:flex; align-items:center; justify-content:center; overflow:hidden; pointer-events:none; z-index:20; background:linear-gradient(90deg,rgba(2,5,10,0) 0%,#02050a 5%,#02050a 95%,rgba(2,5,10,0) 100%); }
     .route-brand-name { display:none; max-width:92%; overflow:hidden; text-overflow:clip; white-space:nowrap; color:var(--muted); font-size:clamp(34px,3.4vw,58px); font-weight:750; letter-spacing:.015em; line-height:1; text-align:center; }
     .route-brand-name.measuring { visibility:hidden; }
     .route-brand-logo { display:none; width:100%; height:100%; object-fit:contain; transform-origin:center; filter:brightness(1.35) saturate(1.22) contrast(1.06) drop-shadow(0 0 14px rgba(108,154,172,.20)); }
-    .route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px); left:calc(50% + clamp(18px,1.2vw,24px)); transform:translateX(-60%); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
+    .route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(480px,34vw,650px); height:clamp(250px,30vh,340px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
     .route-map.visible { display:block; }
-    .route-map::before { content:""; position:absolute; inset:0; z-index:250; pointer-events:none; border-radius:inherit; background:radial-gradient(ellipse at center,rgba(232,246,255,.28) 0%,rgba(108,154,172,.16) 28%,rgba(108,154,172,.075) 48%,rgba(108,154,172,0) 70%); mix-blend-mode:screen; }
-    .route-map::after { content:""; position:absolute; inset:-1px; z-index:500; pointer-events:none; border-radius:inherit; background:
-      linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 3%,rgba(0,2,7,.72) 12%,rgba(0,2,7,.30) 24%,rgba(0,2,7,0) 38%,rgba(2,5,10,0) 69%,rgba(2,5,10,.28) 81%,rgba(2,5,10,.68) 90%,rgba(2,5,10,.94) 97%,#02050a 100%),
-      linear-gradient(to bottom,#02050a 0%,rgba(2,5,10,.90) 3%,rgba(2,5,10,.56) 11%,rgba(2,5,10,.22) 20%,rgba(2,5,10,0) 31%,rgba(2,5,10,0) 69%,rgba(2,5,10,.22) 80%,rgba(2,5,10,.56) 89%,rgba(2,5,10,.90) 97%,#02050a 100%); }
+    #route-map::before { content:""; position:absolute; inset:0; z-index:250; pointer-events:none; border-radius:inherit; background:radial-gradient(ellipse at center,rgba(232,246,255,.20) 0%,rgba(108,154,172,.12) 30%,rgba(108,154,172,.045) 54%,rgba(108,154,172,0) 74%); mix-blend-mode:screen; }
+        #route-map::after { content:""; position:absolute; inset:-1px; z-index:500; pointer-events:none; border-radius:inherit; background:
+            linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%,rgba(0,2,7,.78) 10%,rgba(0,2,7,.46) 19%,rgba(0,2,7,.18) 31%,rgba(0,2,7,0) 46%,rgba(2,5,10,0) 72%,rgba(2,5,10,.16) 83%,rgba(2,5,10,.48) 92%,rgba(2,5,10,.82) 98%,#02050a 100%),
+            linear-gradient(to bottom,#02050a 0%,rgba(2,5,10,.88) 2%,rgba(2,5,10,.62) 8%,rgba(2,5,10,.30) 16%,rgba(2,5,10,.10) 25%,rgba(2,5,10,0) 37%,rgba(2,5,10,0) 63%,rgba(2,5,10,.10) 75%,rgba(2,5,10,.30) 84%,rgba(2,5,10,.62) 92%,rgba(2,5,10,.88) 98%,#02050a 100%); }
     .route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none; cursor:default; }
 
-    .route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); }
+    #route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); mask-composite:intersect; }
     .route-map .leaflet-tooltip.route-label { padding:2px 5px; border:1px solid rgba(108,154,172,.5); border-radius:5px; background:rgba(2,5,10,.82); box-shadow:none; color:#e8f6ff; font:750 10px/1 "Segoe UI",sans-serif; letter-spacing:.06em; }
     .route-map .leaflet-tooltip.route-label::before { display:none; }
     .route-map.photo-active { background:#02050a; }
     .route-map.photo-active > :not(.route-photo-panel),.route-map.photo-active::before,.route-map.photo-active::after { visibility:hidden; }
     .route-photo-panel { position:absolute; inset:0; z-index:900; overflow:hidden; background:#05080d; pointer-events:none; }
     .route-photo-panel[hidden] { display:none; }
-    .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.35) 8%,#000 21%,#000 79%,rgba(0,0,0,.35) 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.35) 8%,#000 21%,#000 79%,rgba(0,0,0,.35) 92%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.35) 8%,#000 21%,#000 79%,rgba(0,0,0,.35) 92%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.35) 8%,#000 21%,#000 79%,rgba(0,0,0,.35) 92%,transparent 100%); mask-composite:intersect; }
+    .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); mask-composite:intersect; }
     @media (min-width:769px) { .route-photo-panel img { object-position:68% center; } }
     .aircraft-photo-credit { position:absolute; right:8px; bottom:8px; z-index:2; padding:.36em .55em; border-radius:5px; background:rgba(2,5,10,.62); color:rgba(232,246,255,.90); font:700 clamp(6px,.48vw,8px)/1.1 "Segoe UI",sans-serif; letter-spacing:.07em; }
     .route-direction-flow { pointer-events:none; animation:route-flow 10s linear infinite; filter:drop-shadow(0 0 4px rgba(232,246,255,.95)) drop-shadow(0 0 8px rgba(20,236,255,.7)); }
@@ -2595,10 +2854,13 @@ PAGE = b"""<!doctype html>
     .location-coordinate span { display:block; margin-bottom:4px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.16em; }
     .location-coordinate input { display:block; width:100%; min-width:0; padding:0; border:0; outline:none; background:transparent; color:var(--white); font:700 clamp(15px,1.2vw,20px)/1.15 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
     .location-coordinate input:focus-visible { outline:1px solid var(--cyan); outline-offset:3px; }
+    .location-remember { min-height:44px; }
+    .location-remember[aria-pressed="true"] { border-color:rgba(20,236,255,.55); background:rgba(20,236,255,.10); }
     .location-status { min-height:1.35em; color:var(--muted); font-size:clamp(11px,.9vw,14px); }
     .location-status.error { color:var(--amber); }
     .location-actions { margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:10px; min-height:0; }
     #location-use-device { grid-column:1/-1; }
+    #location-save { grid-column:1/-1; }
     .location-primary { border-color:rgba(20,236,255,.55); background:rgba(20,236,255,.10); }
     #location-use-device.locating { color:var(--white); border-color:rgba(20,236,255,.58); background:rgba(20,236,255,.07); animation:location-button-pulse 1.6s ease-in-out infinite; cursor:wait; }
     #location-use-device.locating:disabled { opacity:1; }
@@ -2667,14 +2929,12 @@ PAGE = b"""<!doctype html>
     .wall.radar-open .metric-value { font-size:clamp(26px,2.75vw,52px); }
     .wall.radar-open .callsign { font-size:clamp(64px,7.2vw,138px); }
     .wall.radar-open .route-visual { width:clamp(530px,29.7vw,575px); }
-    .wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+    .wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
     .wall.settings-open .metric-value { font-size:clamp(26px,2.75vw,52px); }
     .wall.settings-open .callsign { font-size:clamp(64px,7.2vw,138px); }
-    .wall.settings-open .route-visual { width:clamp(530px,29.7vw,575px); }
-    .wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
-
     .wall:not(.radar-open) .route-visual { width:clamp(650px,40vw,760px); }
-    .wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:0; transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
+    .wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+    .wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
     .zoom-button svg { width:1em; height:1em; display:block; overflow:visible; }
@@ -2704,8 +2964,9 @@ PAGE = b"""<!doctype html>
     }
     .footer-attribution { color:inherit; text-decoration:none; white-space:nowrap; }
     .footer-attribution:hover { color:var(--muted); }
-    #footer-status { position:absolute; right:clamp(18px,2.4vw,52px); bottom:calc(clamp(18px,2.4vw,52px) + clamp(16px,1.4vw,24px)); max-width:min(44vw,560px); overflow:hidden; color:#52717e; font:600 clamp(8px,.65vw,11px)/1.2 "Segoe UI",sans-serif; letter-spacing:.04em; text-align:right; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
-    @media (max-width:1150px) { .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .metrics,.wall.settings-open .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    #footer-status { position:relative; z-index:5; grid-column:1; grid-row:2; justify-self:stretch; align-self:start; min-width:0; max-width:100%; min-height:1.4em; padding-top:clamp(8px,1vw,14px); overflow:hidden; color:#52717e; font:600 clamp(8px,.65vw,11px)/1.2 "Segoe UI",sans-serif; letter-spacing:.04em; text-align:right; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
+    .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:2; grid-row:2; }
+    @media (max-width:1150px) { .wall.radar-open,.wall.settings-open { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .metrics,.wall.settings-open .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
         @media (min-width:701px) and (max-width:950px) {
             .wall.radar-open .radar-foot { flex-wrap:wrap; gap:8px; }
             .wall.radar-open .radar-track { flex:1 1 100%; }
@@ -2729,7 +2990,8 @@ PAGE = b"""<!doctype html>
         height:auto;
         min-height:100dvh;
         padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
-        grid-template-rows:34px minmax(270px,1fr) auto auto;
+        grid-template-columns:minmax(0,1fr);
+        grid-template-rows:34px minmax(270px,1fr) auto;
         gap:7px;
       }
       header { min-width:0; gap:6px; }
@@ -2767,7 +3029,7 @@ PAGE = b"""<!doctype html>
         padding:11px 12px;
         display:grid;
         grid-template-columns:minmax(0,1fr);
-        grid-template-rows:minmax(0,1fr) auto auto;
+        grid-template-rows:minmax(0,1fr) auto;
         gap:6px;
       }
       .flight-heading {
@@ -2851,20 +3113,21 @@ PAGE = b"""<!doctype html>
       }
       .route-brand-name { font-size:clamp(15px,4.8vw,20px); }
       .route-brand-logo { max-height:31px; }
-      .route-map,
+    .route-map,
       .wall.radar-open .route-map,
       .wall.settings-open .route-map,
       .wall:not(.radar-open):not(.settings-open) .route-map {
         top:31px;
-        left:5%;
-        right:5%;
+        left:3%;
+        right:3%;
         transform:none;
-        width:90%;
+        width:94%;
         height:calc(100% - 31px);
         min-height:0;
         border-radius:10px;
       }
       .route-map .leaflet-tooltip.route-label { font-size:8px; padding:2px 4px; }
+            .route-photo-panel img { object-position:center; }
     .aircraft-photo-credit { right:5px; bottom:5px; font-size:5px; padding:.35em .45em; }
 
       .metrics,
@@ -2967,7 +3230,8 @@ PAGE = b"""<!doctype html>
       .footer-attribution { white-space:normal; }
       #footer-status {
         position:static;
-        grid-row:3;
+        grid-column:1;
+        grid-row:2;
         width:100%;
         max-width:none;
         padding:7px 9px;
@@ -2981,6 +3245,7 @@ PAGE = b"""<!doctype html>
         overflow-wrap:anywhere;
         overflow:visible;
       }
+    .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:1; grid-row:2; }
       #footer-status[data-warning="true"] { color:#ffd18a; border-color:var(--amber); }
 
       .snapshot-backdrop { padding:6px; }
@@ -3024,6 +3289,7 @@ PAGE = b"""<!doctype html>
       .location-status { min-height:1.2em; font-size:9px; }
       .location-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:0; }
       #location-use-device { grid-column:1/-1; }
+    #location-save { grid-column:1/-1; }
       .location-actions .setting-action { min-width:0; min-height:34px; padding:.62em .4em; font-size:9px; letter-spacing:.06em; }
     }
     @media (max-width:950px) and (max-height:500px) {
@@ -3090,13 +3356,13 @@ PAGE = b"""<!doctype html>
       <div class="settings-list">
         <div class="setting-row"><span class="setting-label">SPEED UNITS</span><div class="setting-control"><span>GROUND SPEED</span><select class="setting-select" id="settings-speed-unit" aria-label="Ground speed units"><option value="kt">KNOTS (KT)</option><option value="mph">MPH</option><option value="kmh">KM/H</option></select></div></div>
         <div class="setting-row"><span class="setting-label">DISTANCE UNITS</span><div class="setting-control"><span>RANGE</span><select class="setting-select" id="settings-distance-unit" aria-label="Distance units"><option value="nm">NAUTICAL MILES (NM)</option><option value="mi">MILES (MI)</option><option value="km">KILOMETRES (KM)</option></select></div></div>
-        <div class="setting-row"><span class="setting-label">CURRENT LOCATION</span><div class="setting-control"><span class="settings-location-value" id="settings-location-value">LOADING</span><button class="setting-action" id="settings-location" type="button">SELECT LOCATION</button></div></div>
+        <div class="setting-row"><span class="setting-label">CURRENT LOCATION</span><div class="setting-control"><span class="settings-location-value" id="settings-location-value">LOADING</span><button class="setting-action" id="settings-location" type="button">SELECT LOCATION</button><button class="setting-action" id="forget-location" type="button">FORGET SAVED LOCATION</button></div></div>
       </div>
       <div class="settings-foot">SETTINGS ARE SAVED ON THIS DISPLAY</div>
     </aside>
+        <div id="footer-status" aria-live="polite">Connecting</div>
     </div>
     <footer><span class="footer-credits"><span class="footer-credit-line footer-credit-line-1">For Sam <span class="api-heart" id="api-heart" aria-label="API heartbeat normal" title="API heartbeat: waiting for first response"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>&nbsp;&nbsp;&nbsp;&nbsp;Data: <a class="footer-attribution" href="https://adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> + <a class="footer-attribution" href="https://opendata.adsb.fi/" target="_blank" rel="noopener">ADSB.fi</a><span id="flightaware-credit" hidden> + <a class="footer-attribution" href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener">FlightAware</a></span> + <a class="footer-attribution" href="https://www.adsbdb.com/" target="_blank" rel="noopener">ADSBDB</a> + <a class="footer-attribution" href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></span><span class="footer-credit-line footer-credit-line-2">Map: <a class="footer-attribution" href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> + &copy; <a class="footer-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>&nbsp;&nbsp;/&nbsp;&nbsp;Places: <a class="footer-attribution" href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>&nbsp;&nbsp;/&nbsp;&nbsp;Logos: <a class="footer-attribution" href="https://github.com/soaring-symbols/soaring-symbols" target="_blank" rel="noopener">Soaring Symbols</a>&nbsp;&nbsp;/&nbsp;&nbsp;Flags: <a class="footer-attribution" href="https://github.com/catamphetamine/country-flag-icons" target="_blank" rel="noopener">country-flag-icons</a></span><span class="footer-credit-line footer-credit-line-3">Sound: arunangshubanerjee via <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a></span></span></footer>
-    <div id="footer-status" aria-live="polite">Connecting</div>
   </section>
     <div class="location-activation" id="location-activation" role="status" aria-live="polite" hidden><span id="location-activation-message">Use your current location for nearby aircraft.</span><button id="location-activate" type="button">USE MY LOCATION</button><button id="location-manual" type="button">CHOOSE MANUALLY</button></div>
   <div class="snapshot-flash" id="snapshot-flash" aria-hidden="true"></div>
@@ -3112,10 +3378,10 @@ PAGE = b"""<!doctype html>
   <div class="location-backdrop" id="location-backdrop" role="dialog" aria-modal="true" aria-labelledby="location-title">
     <div class="location-dialog">
       <div class="location-dialog-head"><div><strong id="location-title">SELECT CURRENT LOCATION</strong><p>Use your device's high-accuracy browser location, or click and drag the marker to set the exact home centre used for aircraft tracking.</p></div><button class="location-close" id="location-close" type="button" aria-label="Close location selector">&times;</button></div>
-      <div class="location-picker-main"><div id="location-map" aria-label="Map for selecting the Over-Head home location"></div><div class="location-picker-controls">
+            <div class="location-picker-main"><div id="location-map" aria-label="Map for selecting the Over-Head home location"></div><div class="location-picker-controls">
         <div class="location-details"><label class="location-coordinate"><span>LATITUDE</span><input id="location-latitude" type="number" min="-90" max="90" step="any" inputmode="decimal" aria-label="Home latitude" placeholder="-90 to 90"></label><label class="location-coordinate"><span>LONGITUDE</span><input id="location-longitude" type="number" min="-180" max="180" step="any" inputmode="decimal" aria-label="Home longitude" placeholder="-180 to 180"></label></div>
         <div class="location-status" id="location-status">Confirm the suggested location, choose the map, or use your device location.</div>
-        <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action" id="location-cancel" type="button">CANCEL</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
+                <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action location-remember" id="remember-location" type="button" aria-pressed="false">REMEMBER</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
       </div></div>
     </div>
   </div>
@@ -3223,21 +3489,57 @@ PAGE = b"""<!doctype html>
     let locationMap=null,locationMarker=null,locationAccuracyCircle=null,locationDialogRevision=0;
         const locationModeKey='overhead-location-mode-v1';
         const locationDeniedKey='overhead-location-denied-v1';
+        const rememberedLocationKey='overhead-remembered-location-v1';
         let locationLookupInFlight=false,locationRequestRevision=0,locationInputRevision=0,pendingLocationMode='dynamic';
+        let rememberLocationRequested=false;
+        function rememberedLocation(){
+            try{
+                const value=JSON.parse(localStorage.getItem(rememberedLocationKey)||'null');
+                if(value&&Number.isFinite(Number(value.latitude))&&Number.isFinite(Number(value.longitude))&&Number(value.latitude)>=-90&&Number(value.latitude)<=90&&Number(value.longitude)>=-180&&Number(value.longitude)<=180)return {latitude:Number(value.latitude),longitude:Number(value.longitude)};
+            }catch(_){}
+            return null;
+        }
+        function saveRememberedLocation(latitude,longitude){
+            try{localStorage.setItem(rememberedLocationKey,JSON.stringify({latitude:Number(latitude),longitude:Number(longitude)}));return true;}catch(_){return false;}
+        }
+        function rememberedLocationPreference(){
+            try{return localStorage.getItem(locationModeKey)==='remembered';}catch(_){return false;}
+        }
+        function setRememberedLocationPreference(remember){
+            try{localStorage.setItem(locationModeKey,remember?'remembered':'manual');}catch(_){}
+        }
+        function setRememberLocationButton(remember){
+            const button=byId('remember-location');
+            if(!button)return;
+            button.setAttribute('aria-pressed',String(Boolean(remember)));
+            button.textContent=remember?'FORGET':'REMEMBER';
+        }
+        function forgetRememberedLocation(){
+            try{localStorage.removeItem(rememberedLocationKey);}catch(_){}
+            try{localStorage.removeItem(locationModeKey);}catch(_){}
+            rememberLocationRequested=false;
+            setRememberLocationButton(false);
+        }
         function dynamicLocationIsDefault(){
             try{
                 const saved=localStorage.getItem(locationModeKey);
                 if(saved==='manual')return false;
+                if(saved==='remembered')return false;
                 if(saved==='dynamic')return true;
-                const legacyManual=localStorage.getItem('overhead-location-mode');
-                if(legacyManual==='manual')return false;
                 localStorage.setItem(locationModeKey,'dynamic');
             }catch(_){}
             return true;
         }
+        function rememberedLocationIsEnabled(){
+            return Boolean(rememberedLocation())&&rememberedLocationPreference();
+        }
         function setLocationMode(mode){
+            const remembered=mode==='remembered'||rememberLocationRequested&&Boolean(rememberedLocation());
             pendingLocationMode=mode==='manual'?'manual':'dynamic';
-            try{ localStorage.setItem(locationModeKey,pendingLocationMode); }catch(_){}
+            try{
+                if(remembered)localStorage.setItem(locationModeKey,'remembered');
+                else localStorage.setItem(locationModeKey,pendingLocationMode);
+            }catch(_){}
         }
         function rememberLocationDenied(denied){
             try{ if(denied)localStorage.setItem(locationDeniedKey,'1'); else localStorage.removeItem(locationDeniedKey); }catch(_){}
@@ -3894,22 +4196,12 @@ PAGE = b"""<!doctype html>
             modalReturnFocus=document.activeElement;
       byId('location-backdrop').classList.add('open');
             focusModalControl('location-close');
-      let lat=Number(currentHomeLatitude),lon=Number(currentHomeLongitude);
-      if(!Number.isFinite(lat)||!Number.isFinite(lon)){
-        try{
-          const response=await fetch('/status?active=0&bootstrap=1&t='+Date.now(),{cache:'no-store'});
-          if(response.ok){
-            const status=await response.json();
-            lat=Number(status.home_latitude); lon=Number(status.home_longitude);
-            if(Number.isFinite(lat)&&Number.isFinite(lon)){
-              currentHomeLatitude=lat; currentHomeLongitude=lon;
-              currentLocationRevision=Math.max(currentLocationRevision,Number(status.location_revision)||0);
-            }
-          }
-        }catch(_){}
-      }
+    const savedLocation=rememberedLocation();
+    let lat=savedLocation?savedLocation.latitude:Number(currentHomeLatitude),lon=savedLocation?savedLocation.longitude:Number(currentHomeLongitude);
+    rememberLocationRequested=Boolean(savedLocation)&&rememberedLocationPreference();
+    setRememberLocationButton(rememberLocationRequested);
             if(revision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
-      if(!Number.isFinite(lat)||!Number.isFinite(lon)){
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)){
         closeLocationSelector();
         return;
       }
@@ -3921,6 +4213,23 @@ PAGE = b"""<!doctype html>
       });
       locationStatus('Confirm the suggested location, choose the map, or use your device location.');
     }
+        async function restoreRememberedLocation(){
+            const saved=rememberedLocation();
+            if(!saved||!rememberedLocationPreference()){ await openLocationSelector(); return; }
+            try{
+                const response=await fetch('/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(saved)});
+                const data=await response.json();
+                const current=rememberedLocation();
+                if(!response.ok||!current||current.latitude!==saved.latitude||current.longitude!==saved.longitude||!rememberedLocationPreference())throw new Error(data.error||'Could not restore the remembered location');
+                setLocationMode('remembered');
+                pageLocationConfirmed=true;
+                currentHomeLatitude=Number(data.latitude);
+                currentHomeLongitude=Number(data.longitude);
+                currentLocationRevision=Math.max(currentLocationRevision,Number(data.location_revision)||0);
+                byId('settings-location-value').textContent=formatCoordinate(currentHomeLatitude)+', '+formatCoordinate(currentHomeLongitude);
+                await update();
+            }catch(_){ await openLocationSelector(); }
+        }
     function closeLocationSelector(){
             locationDialogRevision++;
       setLocationButtonBusy(false);
@@ -3946,7 +4255,12 @@ PAGE = b"""<!doctype html>
             pendingLocationMode='manual';
         }
         function applyManualLocation(){
-            const latitude=Number(byId('location-latitude').value),longitude=Number(byId('location-longitude').value);
+            const latitudeText=byId('location-latitude').value.trim(),longitudeText=byId('location-longitude').value.trim();
+            if(!latitudeText||!longitudeText){
+                locationStatus('Enter both latitude and longitude before applying coordinates.',true);
+                return;
+            }
+            const latitude=Number(latitudeText),longitude=Number(longitudeText);
             if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude < -90||latitude > 90||longitude < -180||longitude > 180){
                 locationStatus('Enter a latitude from -90 to 90 and a longitude from -180 to 180.',true);
                 return;
@@ -4017,13 +4331,17 @@ PAGE = b"""<!doctype html>
             }
     }
     async function saveSelectedLocation(){
-            const latitude=Number(byId('location-latitude').value),longitude=Number(byId('location-longitude').value);
+            const latitudeText=byId('location-latitude').value.trim(),longitudeText=byId('location-longitude').value.trim();
+            if(!latitudeText||!longitudeText){
+                locationStatus('Enter both latitude and longitude before saving.',true);
+                return;
+            }
+            const latitude=Number(latitudeText),longitude=Number(longitudeText);
             if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude < -90||latitude > 90||longitude < -180||longitude > 180){
                 locationStatus('Enter a valid latitude and longitude before saving.',true);
         return;
       }
       const button=byId('location-save');
-            setLocationMode(pendingLocationMode);
       button.disabled=true;
       locationStatus('Saving location and refreshing nearby aircraft...');
       try{
@@ -4031,6 +4349,16 @@ PAGE = b"""<!doctype html>
         const data=await response.json();
         if(!response.ok)throw new Error(data.error||'Could not save location');
                 const responseRevision=Number(data.location_revision)||0;
+            if(rememberLocationRequested){
+                        if(saveRememberedLocation(latitude,longitude))setRememberedLocationPreference(true);
+                    else{
+                        locationStatus('Location was applied but could not be remembered by this browser.');
+                        setLocationMode(pendingLocationMode);
+                    }
+                }else{
+                    try{localStorage.removeItem(rememberedLocationKey);}catch(_){}
+                    setLocationMode(pendingLocationMode);
+                }
         if(responseRevision>=currentLocationRevision){
                     currentLocationRevision=responseRevision;
                     currentHomeLatitude=Number(data.latitude); currentHomeLongitude=Number(data.longitude);
@@ -4516,6 +4844,11 @@ PAGE = b"""<!doctype html>
     byId('radar-track-form').addEventListener('submit',submitFlightTracking);
     byId('zoom-in').addEventListener('click',()=>changeRadarRange(-1)); byId('zoom-out').addEventListener('click',()=>changeRadarRange(1));
     byId('settings-location').addEventListener('click',openLocationSelector);
+        byId('forget-location').addEventListener('click',()=>{
+            forgetRememberedLocation();
+            byId('settings-location-value').textContent=Number.isFinite(currentHomeLatitude)&&Number.isFinite(currentHomeLongitude)?formatCoordinate(currentHomeLatitude)+', '+formatCoordinate(currentHomeLongitude):'SESSION ONLY';
+            showSnapshotToast('Saved location forgotten on this device');
+        });
     byId('location-activate').addEventListener('click',()=>useDeviceLocation(true,true));
     byId('location-manual').addEventListener('click',()=>{ locationRequestRevision++; locationLookupInFlight=false; setLocationButtonBusy(false); setLocationMode('manual'); pendingLocationMode='manual'; hideLocationActivation(); setSettings(true); openLocationSelector(); });
     byId('location-latitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); });
@@ -4524,8 +4857,15 @@ PAGE = b"""<!doctype html>
     byId('location-longitude').addEventListener('change',applyManualLocation);
     byId('location-use-device').addEventListener('click',()=>useDeviceLocation(false,true));
     byId('location-save').addEventListener('click',saveSelectedLocation);
+    byId('remember-location').addEventListener('click',()=>{
+        if(byId('remember-location').getAttribute('aria-pressed')==='true'){
+            forgetRememberedLocation();
+        }else{
+            rememberLocationRequested=true;
+            setRememberLocationButton(true);
+        }
+    });
     byId('location-close').addEventListener('click',closeLocationSelector);
-    byId('location-cancel').addEventListener('click',closeLocationSelector);
     byId('location-backdrop').addEventListener('click',event=>{ if(event.target===byId('location-backdrop'))closeLocationSelector(); });
     document.addEventListener('keydown',event=>{
       if(event.key!=='Escape')return;
@@ -4562,7 +4902,8 @@ PAGE = b"""<!doctype html>
     window.addEventListener('pageshow',resumeActiveView,{passive:true});
         if(snapshotId){ update(); }else{
             setInterval(update,2000); setInterval(tickCommentaryCountdown,250); setInterval(rotateIdleMessage,4000); setInterval(advanceRotation,250);
-            update().then(()=>openLocationSelector()); loadSnapshotGallery(false);
+            if(rememberedLocationIsEnabled())setLocationMode('remembered');
+            update().then(restoreRememberedLocation); loadSnapshotGallery(false);
         } document.addEventListener('dblclick',toggleFullscreen);
   </script>
 </body>
@@ -5655,6 +5996,11 @@ class SnapshotStore:
         except ImportError as exc:
             raise RuntimeError("Flight snapshots require Playwright. Install requirements.txt first.") from exc
         executable = self._chromium_executable()
+        browser = None
+        browser_launched = False
+        launch_error: Exception | None = None
+        rendering_error: Exception | None = None
+        cleanup_errors: list[Exception] = []
         try:
             with sync_playwright() as playwright:
                 browser_args = ["--disable-dev-shm-usage"]
@@ -5663,7 +6009,12 @@ class SnapshotStore:
                 launch_args: dict[str, Any] = {"headless": True, "args": browser_args}
                 if executable:
                     launch_args["executable_path"] = executable
-                browser = playwright.chromium.launch(**launch_args)
+                try:
+                    browser = playwright.chromium.launch(**launch_args)
+                except Exception as exc:
+                    launch_error = exc
+                    raise
+                browser_launched = True
                 try:
                     for variant, viewport, output in (
                         ("desktop", self.DESKTOP_VIEWPORT, desktop_path),
@@ -5671,30 +6022,69 @@ class SnapshotStore:
                     ):
                         page = browser.new_page(viewport={"width": viewport[0], "height": viewport[1]}, device_scale_factor=1)
                         try:
-                            if visitor_session_id:
-                                page.context.add_cookies([{
-                                    "name": "overhead_session",
-                                    "value": visitor_session_id,
-                                    "url": base_url,
-                                }])
-                            url = f"{base_url}?snapshot={quote(snapshot_id)}&radar={1 if radar else 0}&variant={variant}"
-                            page.goto(url, wait_until="networkidle", timeout=30000)
-                            page.wait_for_function("window.__overheadSnapshotReady===true || Boolean(window.__overheadSnapshotError)", timeout=15000)
-                            error = page.evaluate("window.__overheadSnapshotError")
-                            if error:
-                                raise RuntimeError(str(error))
-                            page.wait_for_timeout(650)
-                            page.screenshot(path=str(output), full_page=False)
+                            try:
+                                if visitor_session_id:
+                                    page.context.add_cookies([{
+                                        "name": "overhead_session",
+                                        "value": visitor_session_id,
+                                        "url": base_url,
+                                    }])
+                                url = f"{base_url}?snapshot={quote(snapshot_id)}&radar={1 if radar else 0}&variant={variant}"
+                                page.goto(url, wait_until="networkidle", timeout=30000)
+                                page.wait_for_function("window.__overheadSnapshotReady===true || Boolean(window.__overheadSnapshotError)", timeout=15000)
+                                error = page.evaluate("window.__overheadSnapshotError")
+                                if error:
+                                    raise RuntimeError(str(error))
+                                page.wait_for_timeout(650)
+                                page.screenshot(path=str(output), full_page=False)
+                            except Exception as exc:
+                                rendering_error = exc
+                                raise
                         finally:
-                            page.close()
+                            try:
+                                page.close()
+                            except Exception as exc:
+                                cleanup_errors.append(exc)
+                                if rendering_error is None:
+                                    raise
                 finally:
-                    browser.close()
+                    try:
+                        browser.close()
+                    except Exception as exc:
+                        cleanup_errors.append(exc)
+                        if rendering_error is None:
+                            raise
+                    finally:
+                        browser = None
         except Exception as exc:
-            if executable:
-                raise RuntimeError(f"Chromium could not render the flight snapshots: {exc}") from exc
-            raise RuntimeError(
-                "Chromium is not available for flight snapshots. Run 'python -m playwright install chromium' or set OVERHEAD_CHROMIUM."
-            ) from exc
+            primary_error = launch_error or rendering_error or exc
+            details = str(primary_error).strip() or type(primary_error).__name__
+            cleanup_error = cleanup_errors[0] if cleanup_errors else None
+            if launch_error is not None or not browser_launched:
+                if "executable doesn't exist" in details.lower() or "browser was not found" in details.lower():
+                    message = "Chromium is not installed for Playwright. Install a compatible Chromium browser or set OVERHEAD_CHROMIUM."
+                elif "shared librar" in details.lower() or "cannot open shared object" in details.lower():
+                    message = "Chromium is installed but one or more required system libraries are unavailable. Check the Chromium launch details below."
+                elif executable:
+                    message = "The configured Chromium executable could not be started. Check its path, permissions, and runtime libraries."
+                else:
+                    message = "Playwright could not start Chromium. Check the browser installation and runtime libraries."
+            elif cleanup_error is not None and rendering_error is None:
+                message = "Chromium rendered the desktop/mobile snapshots, but browser cleanup failed."
+            else:
+                message = "Chromium started, but rendering the desktop/mobile flight snapshots failed."
+            if cleanup_error is not None and cleanup_error is not primary_error:
+                cleanup_details = "; ".join(
+                    str(error).strip() or type(error).__name__ for error in cleanup_errors
+                )
+                details = f"{details}; cleanup also failed: {cleanup_details}"
+            raise RuntimeError(f"{message} Details: {details[:1200]}") from exc
+        finally:
+            if browser is not None:
+                try:
+                    browser.close()
+                except Exception:
+                    pass
 
     def capture(
         self, state: FrameState, radar: bool, base_url: str, sound_enabled: bool = True,
@@ -6367,7 +6757,11 @@ def update_state(state: FrameState, settings, demo: bool, logos: LogoStore, iden
                 route_failure_log.observe(plane, route, route_debug)
                 route_failure_log.record_event(plane, "lookup_completed", {
                     "resolved": bool(route),
-                        "requested_provider_calls": int(getattr(routes._lookup_local, "provider_requests", 0)),
+                    "lookup_id": route_debug.get("lookup_id"),
+                    "requested_provider_calls": int(route_debug.get("provider_request_count", 0)),
+                    "resolution_started_at_utc": route_debug.get("resolution_started_at_utc"),
+                    "resolution_completed_at_utc": route_debug.get("resolution_completed_at_utc"),
+                    "resolution_duration_seconds": route_debug.get("resolution_duration_seconds"),
                     "decision": route_debug.get("decision", ""),
                     "retry_eligible_at": route_debug.get("retry_at_epoch"),
                     "retry_in_seconds": route_debug.get("retry_in_seconds"),
@@ -6751,7 +7145,11 @@ def schedule_route_retry(
                     logger.observe(plane, route, debug)
                     logger.record_event(plane, "background_lookup_completed", {
                         "resolved": bool(route),
-                        "requested_provider_calls": int(getattr(routes._lookup_local, "provider_requests", 0)),
+                        "lookup_id": debug.get("lookup_id"),
+                        "requested_provider_calls": int(debug.get("provider_request_count", 0)),
+                        "resolution_started_at_utc": debug.get("resolution_started_at_utc"),
+                        "resolution_completed_at_utc": debug.get("resolution_completed_at_utc"),
+                        "resolution_duration_seconds": debug.get("resolution_duration_seconds"),
                         "decision": debug.get("decision", ""),
                         "attempts": debug.get("attempts", []),
                         "diagnostic_attempts": debug.get("diagnostic_attempts", []),
@@ -8155,6 +8553,16 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
                     lease.touch()
                 with state.lock:
                     snapshot = dict(state.payload)
+                    # The UI only needs a map starting point. Keep exact home
+                    # coordinates server-side and disclose a coarse center to
+                    # the browser; the precise point is sent only on explicit
+                    # location confirmation.
+                    try:
+                        snapshot["home_latitude"] = round(float(snapshot["home_latitude"]), 2)
+                        snapshot["home_longitude"] = round(float(snapshot["home_longitude"]), 2)
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        snapshot.pop("home_latitude", None)
+                        snapshot.pop("home_longitude", None)
                     position_observed_at = state.position_observed_at_monotonic
                     state_updated_at = snapshot.pop("_state_updated_monotonic", None)
                     snapshot.pop("_position_observed_at_monotonic", None)

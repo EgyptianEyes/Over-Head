@@ -3,6 +3,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -508,6 +509,193 @@ class RouteFailureLogTests(unittest.TestCase):
                 rows = list(route_failures.csv.DictReader(stream))
             self.assertEqual(rows[0]["callsign"], "AMX008")
             self.assertIn("airport_information_returned", rows[0]["history"])
+
+    def test_flight_report_distinguishes_missing_data_from_geographical_rejection(self):
+        started = "2026-11-24T13:15:00+00:00"
+        completed = "2026-11-24T13:15:03+00:00"
+        debug = {
+            "lookup_id": "attempt-1", "original_callsign": "EXS1HE",
+            "alternative_callsign": "", "resolution_started_at_utc": started,
+            "resolution_completed_at_utc": completed, "resolution_duration_seconds": 3.0,
+            "provider_request_count": 3,
+            "decision": "No provider returned a usable airport pair; no geographical route match could be evaluated.",
+            "request_events": [
+                {"source": "ADSB.lol standing route", "callsign": "EXS1HE",
+                 "endpoint": "/routes/{prefix}/{callsign}.json", "method": "GET",
+                 "endpoint_parameters": {"callsign": "EXS1HE", "prefix": "EX"},
+                 "http_status": 404, "duration_seconds": .1,
+                 "started_at_utc": started, "completed_at_utc": started,
+                 "response_summary": {"route_data_returned": False}},
+                {"source": "ADSB.lol routeset", "callsign": "EXS1HE",
+                 "endpoint": "/api/0/routeset", "method": "POST",
+                 "http_status": 200, "duration_seconds": .2,
+                 "response_summary": {"route_data_returned": False}},
+                {"source": "ADSB.lol position-aware route", "callsign": "EXS1HE",
+                 "endpoint": "/api/0/route/{callsign}/{aircraft-position}", "method": "GET",
+                 "endpoint_parameters": {"callsign": "EXS1HE", "aircraft_position_used": True},
+                 "http_status": 200, "duration_seconds": .3,
+                 "response_summary": {"airport_codes_returned": "unknown"}},
+            ],
+            "attempts": [
+                {"source": "FlightAware AeroAPI", "callsign": "EXS1HE", "requested": False,
+                 "skipped": True, "reason": "provider unavailable: no API key configured"},
+                {"source": "ADSB.lol standing route", "callsign": "EXS1HE", "requested": True,
+                 "http_status": 404, "reason": "provider returned HTTP 404",
+                 "airport_information_returned": False},
+                {"source": "ADSB.lol routeset", "callsign": "EXS1HE", "requested": True,
+                 "http_status": 200, "reason": "provider returned no route data",
+                 "airport_information_returned": False},
+                {"source": "ADSB.lol position-aware route", "callsign": "EXS1HE", "requested": True,
+                 "http_status": 200, "reason": "provider returned unknown airport codes",
+                 "airport_information_returned": False,
+                 "airports": {"airport_codes": "unknown"}},
+            ],
+        }
+        now = datetime(2026, 11, 24, 13, 15, 4, tzinfo=timezone.utc).timestamp()
+        self.log.observe(dict(self.plane, flight="EXS1HE", r="G-JZBT", hex="406b82", seen_pos=1.5), {}, debug, now=now)
+        report_text = self.log.flight_report("EXS1HE", "2026-11-24")
+        self.assertIsNotNone(report_text)
+        for phrase in (
+            "G-JZBT", "406B82", "FlightAware AeroAPI was unavailable without configured credentials",
+            "HTTP 404", "routeset returned no route data", "unknown airport codes",
+            "no airport pair was available for geographical validation", "3.000s",
+        ):
+            self.assertIn(phrase, report_text)
+        self.assertNotIn("geographical validation rejected", report_text)
+        self.assertNotIn("aircraft position was used", report_text)
+
+    def test_real_route_store_report_captures_404_empty_routeset_and_unknown_codes(self):
+        class Response(BytesIO):
+            status = 200
+
+        routes = FlightRouteStore(self.path.with_name("exs-route-cache.json"))
+        plane = {
+            "flight": "EXS1HE", "r": "G-JZBT", "hex": "406b82",
+            "lat": 51.5, "lon": -0.1, "seen_pos": 0.5, "alt_baro": 30000,
+        }
+        responses = iter((
+            urllib.error.HTTPError("https://fixture.invalid/standing", 404, "not found", {}, None),
+            Response(b""),
+            Response(json.dumps({"airport_codes": "unknown"}).encode()),
+        ))
+        with patch("monitor.urllib.request.urlopen", side_effect=lambda *_args, **_kwargs: next(responses)):
+            self.assertEqual(routes.get(plane), {})
+        debug = routes._current_lookup_debug()
+        self.assertEqual(debug["provider_request_count"], 3)
+        self.assertEqual(len(debug["request_events"]), 3)
+        self.assertEqual(
+            [attempt["http_status"] for attempt in debug["attempts"] if attempt.get("requested")],
+            [404, 200, 200],
+        )
+        now = datetime.now(timezone.utc).timestamp()
+        self.log.observe(plane, {}, debug, now=now)
+        text = self.log.flight_report("EXS1HE", datetime.fromtimestamp(now, timezone.utc).date().isoformat())
+        self.assertIn("ADSB.lol standing-route lookup returned HTTP 404", text)
+        self.assertIn("ADSB.lol routeset returned no route data", text)
+        self.assertIn("airport codes returned: unknown", text)
+        self.assertIn("no airport pair was available for geographical validation", text)
+        self.assertNotIn("geographical validation rejected", text)
+        self.assertIn("provider requests: 3", text)
+
+    def test_report_correlates_completion_events_without_duplicate_lookup_or_requests(self):
+        debug = self.debug("same-lookup", [{
+            "source": "ADSB.lol routeset", "callsign": "AMX008", "requested": True,
+            "request_count": 1, "http_status": 200, "accepted": False,
+            "airport_information_returned": False, "reason": "provider returned no route data",
+            "endpoint": "/api/0/routeset", "method": "POST", "duration_seconds": 0.2,
+        }], alternative="")
+        debug.update({
+            "provider_request_count": 1,
+            "resolution_started_at_utc": "2026-11-24T16:00:00+00:00",
+            "resolution_completed_at_utc": "2026-11-24T16:00:01+00:00",
+            "resolution_duration_seconds": 1.0,
+        })
+        now = datetime(2026, 11, 24, 16, 0, 2, tzinfo=timezone.utc).timestamp()
+        self.log.observe(self.plane, {}, debug, now=now)
+        self.log.record_event(self.plane, "lookup_completed", {
+            "resolved": False, "lookup_id": "same-lookup", "requested_provider_calls": 1,
+            "attempts": debug["attempts"],
+        }, now=now)
+        text = self.log.flight_report("AMX008", "2026-11-24")
+        self.assertEqual(text.count("Actual provider requests: 1"), 1)
+        self.assertEqual(text.count("resolution attempt"), 1)
+        self.assertIn("Negative/cache decision", text)
+
+    def test_read_only_report_does_not_create_or_prune_database(self):
+        missing_path = Path(self.temporary.name) / "absent.sqlite3"
+        missing_log = RouteFailureLog(missing_path)
+        self.assertEqual(missing_log.records(read_only=True), [])
+        self.assertFalse(missing_path.exists())
+
+        self.log.observe(self.plane, {}, self.debug(), now=1_800_000_000)
+        before = self.path.read_bytes()
+        self.log.records(read_only=True, now=1_900_000_000)
+        self.log.flight_report("AMX008", "2027-01-15")
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_unrecorded_lookup_completion_is_included_in_report(self):
+        self.log.record_event(self.plane, "background_lookup_completed", {
+            "resolved": False, "lookup_id": "orphan-attempt", "requested_provider_calls": 3,
+            "decision": "No airport pair returned.",
+            "attempts": [{"source": "ADSB.lol routeset", "requested": True,
+                           "reason": "provider returned no route data"}],
+        }, now=1_800_000_000)
+        text = self.log.flight_report("AMX008", datetime.fromtimestamp(1_800_000_000, timezone.utc).date().isoformat())
+        self.assertIn("Actual provider requests: 3", text)
+        self.assertIn("Resolution attempts: 1; provider requests: 3", text)
+        self.assertIn("provider returned no route data", text)
+
+    def test_flight_report_includes_geographical_rejection_and_alternative_identifier(self):
+        debug = self.debug("rejected-lookup", [
+            {"source": "ADSB.lol route", "callsign": "AMX008", "requested": True,
+             "request_count": 1, "http_status": 200, "accepted": False,
+             "airport_information_returned": True,
+             "geographical_validation_passed": False,
+             "raw": {"airport_codes": "LHR-MEX", "airports": []},
+             "validation": {"reason": "outside route corridor", "direct_nm": 5000,
+                            "route_excess_nm": 800, "allowed_excess_nm": 180},
+             "reason": "outside route corridor"},
+            {"source": "ADSB.lol route", "callsign": "AMX8", "requested": True,
+             "request_count": 1, "http_status": 200, "accepted": False,
+             "airport_information_returned": True,
+             "geographical_validation_passed": False,
+             "raw": {"airport_codes": "JFK-SYD", "airports": []},
+             "validation": {"reason": "outside route corridor"},
+             "reason": "outside route corridor"},
+        ])
+        now = datetime(2026, 11, 24, 14, 0, tzinfo=timezone.utc).timestamp()
+        self.log.observe(self.plane, {}, debug, now=now)
+        report_text = self.log.flight_report("AMX008", "2026-11-24")
+        self.assertIn("alternative AMX8 (considered: yes, attempted: yes)", report_text)
+        self.assertIn("geographical validation rejected: outside route corridor", report_text)
+        self.assertIn("airport codes returned: LHR-MEX", report_text)
+
+    def test_eventual_resolution_report_retains_earlier_failure_timeline(self):
+        failure = self.debug("unresolved-1", [{
+            "source": "ADSB.lol routeset", "callsign": "AMX008", "requested": True,
+            "request_count": 1, "http_status": 200, "accepted": False,
+            "airport_information_returned": False, "reason": "provider returned no route data",
+        }], alternative="")
+        resolved = self.debug("resolved-2", [{
+            "source": "ADSB.lol routeset", "callsign": "AMX008", "requested": True,
+            "request_count": 1, "http_status": 200, "accepted": True,
+            "airport_information_returned": True, "geographical_validation_passed": True,
+            "route": "LHR to MEX", "reason": "validated",
+        }], alternative="")
+        first_time = datetime(2026, 11, 24, 15, 0, tzinfo=timezone.utc).timestamp()
+        self.log.observe(self.plane, {}, failure, now=first_time)
+        self.log.record_event(self.plane, "retry_deferred_cooldown", {"retry_in_seconds": 60}, now=first_time + 10)
+        self.log.observe(self.plane, {"origin": "LHR", "destination": "MEX",
+                                     "route_source": "ADSB.lol routeset + live validation"},
+                         resolved, now=first_time + 70)
+        record = self.log.flight_record("AMX008", "2026-11-24")
+        self.assertEqual(record["status"], "resolved")
+        self.assertEqual(len(record["history"]), 2)
+        report_text = self.log.flight_report("AMX008", "2026-11-24")
+        self.assertIn("retry_deferred_cooldown", report_text)
+        self.assertIn("Final outcome:", report_text)
+        self.assertIn("Route resolved as LHR to MEX", report_text)
+        self.assertIn("ADSB.lol routeset + live validation", report_text)
 
     def test_only_visitor_displayed_aircraft_is_logged_not_radar_contacts(self):
         class EmptyStore:

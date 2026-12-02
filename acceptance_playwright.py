@@ -505,9 +505,27 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.fail(f"Initial display entered Error: {server_error}; page errors={self.page_errors}; console errors={self.console_errors}; failed requests={self.failed_requests}")
             self.bind_page_session(page)
             return page
+
         finally:
             if "interval_patch" in locals():
                 interval_patch.stop()
+
+    def new_persistent_context(self, user_data_dir: Path, width: int = 1280, height: int = 800) -> BrowserContext:
+        args = ["--no-sandbox"] if __import__("os").geteuid() == 0 else []
+        context = self.playwright.chromium.launch_persistent_context(
+            str(user_data_dir), headless=True, viewport={"width": width, "height": height}, args=args,
+        )
+        context.add_init_script(LEAFLET_SHIM)
+        context.add_init_script("""
+                    if(localStorage.getItem('overhead-distance-unit')===null)localStorage.setItem('overhead-distance-unit','nm');
+                    if(localStorage.getItem('overhead-radar-range-nm')===null)localStorage.setItem('overhead-radar-range-nm','25');
+                    if(localStorage.getItem('overhead-radar-range-mi')===null)localStorage.setItem('overhead-radar-range-mi','35');
+                    if(localStorage.getItem('overhead-radar-range-km')===null)localStorage.setItem('overhead-radar-range-km','45');
+                    if(localStorage.getItem('overhead-sound')===null)localStorage.setItem('overhead-sound','muted');
+            """)
+        context.route("**/*", self._offline_route)
+        self.contexts.append(context)
+        return context
 
     def wait_for_text(self, page: Page, selector: str, predicate, timeout: float = 5) -> str:
         locator = page.locator(selector)
@@ -988,6 +1006,62 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 page.screenshot(path=str(screenshot_dir / "populated.png"), full_page=False)
                 self.assertEqual(self.page_errors, [])
 
+    def test_position_timestamp_has_reserved_nonoverlapping_row_across_widths_and_views(self) -> None:
+        for width in (320, 375, 390, 430, 600, 768, 1024, 1440, 1920):
+            height = 844 if width <= 430 else 900
+            page = self.new_page(width, height)
+            page.evaluate("update()")
+            self.wait_for_text(page, "#footer-status", lambda text: "Position reported" in text)
+            for view in ("radar", "hidden", "commentary"):
+                if width <= 700:
+                    is_open = page.locator("#wall").evaluate("e=>e.classList.contains('radar-open')")
+                    should_open = view != "hidden"
+                    if is_open != should_open:
+                        page.locator("#radar-toggle").click()
+                else:
+                    is_open = page.locator("#wall").evaluate("e=>e.classList.contains('radar-open')")
+                    should_open = view != "hidden"
+                    if is_open != should_open:
+                        page.locator("#radar-toggle").click()
+                if view == "commentary":
+                    page.evaluate("commentaryEnabled=true; lastDisplayStatus={aircraft_id:'TEST'}; rotationView='commentary'; paintCommentary('Aircraft is approaching your location.')")
+                else:
+                    page.evaluate("rotationView='radar'; syncCommentaryPresentation()")
+                page.wait_for_timeout(100)
+                layout = page.evaluate("""isCommentary => {
+                  document.querySelector('#wall').classList.toggle('commentary-view', isCommentary);
+                  const status=document.querySelector('#footer-status');
+                  const radar=document.querySelector('.radar-panel'), main=document.querySelector('main'), footer=document.querySelector('footer');
+                  const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
+                  return {status:rect(status),main:rect(main),radar:rect(radar),footer:rect(footer),
+                    radarOpen:document.querySelector('#wall').classList.contains('radar-open'),
+                    commentary:document.querySelector('#wall').classList.contains('commentary-view'),
+                    scrollWidth:document.documentElement.scrollWidth};
+                }""", view == "commentary")
+                self.assertLessEqual(layout["scrollWidth"], width + 1, (width, view, layout))
+                self.assertEqual(layout["commentary"], view == "commentary", (width, view, layout))
+                panel = layout["radar"] if layout["radarOpen"] else layout["main"]
+                self.assertGreater(panel["height"], 0, (width, view, layout))
+                self.assertGreater(layout["status"]["height"], 0, (width, view, layout))
+                self.assertGreaterEqual(layout["status"]["y"], panel["bottom"] - 1, (width, view, layout))
+                self.assertLessEqual(layout["status"]["bottom"], layout["footer"]["y"] + 1, (width, view, layout))
+                artifact = self.ARTIFACT_ROOT / "timestamp-layout" / str(width) / f"{view}.png"
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(artifact), full_page=False)
+                page.set_viewport_size({"width": width, "height": max(600, height - 90)})
+                page.wait_for_timeout(100)
+                resized = page.evaluate("""() => {
+                  const status=document.querySelector('#footer-status').getBoundingClientRect();
+                  const main=document.querySelector('main').getBoundingClientRect();
+                  const radar=document.querySelector('.radar-panel').getBoundingClientRect();
+                  const footer=document.querySelector('footer').getBoundingClientRect();
+                  const panel=document.querySelector('#wall').classList.contains('radar-open')?radar:main;
+                  return {status:status.toJSON(),panel:panel.toJSON(),footer:footer.toJSON()};
+                }""")
+                self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["bottom"] - 1, (width, view, resized))
+                self.assertLessEqual(resized["status"]["bottom"], resized["footer"]["y"] + 1, (width, view, resized))
+                self.assertEqual(self.page_errors, [])
+
     def test_location_chooser_every_load_and_responsive_confirmation_layout(self) -> None:
         viewports = (
             ("location-desktop", 1366, 768),
@@ -999,10 +1073,9 @@ class BrowserAcceptanceTests(unittest.TestCase):
         for label, width, height in viewports:
             with self.subTest(viewport=label):
                 page = self.new_page(width, height, confirm_location=False)
-                dialog = page.locator("#location-dialog") if page.locator("#location-dialog").count() else page.locator(".location-dialog")
                 self.assertTrue(page.locator("#location-backdrop").is_visible())
                 geometry = page.evaluate("""() => {
-                  const selectors=['.location-dialog','#location-map','.location-details','.location-status','#location-use-device','#location-cancel','#location-save'];
+                  const selectors=['.location-dialog','#location-map','.location-details','.location-status','#location-use-device','#remember-location','#location-save'];
                   const boxes=Object.fromEntries(selectors.map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [selector,{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}]}));
                   return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,boxes};
                 }""")
@@ -1016,12 +1089,15 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertLessEqual(box["right"], width + 1, selector)
                     self.assertLessEqual(box["bottom"], height + 1, selector)
                 self.assertTrue(page.locator("#location-save").is_visible())
+                self.assertEqual(page.locator("#remember-location").text_content(), "REMEMBER")
+                self.assertFalse(page.locator("#location-cancel").count())
                 artifact = self.ARTIFACT_ROOT / label / "location-chooser.png"
                 artifact.parent.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(artifact), full_page=False)
                 page.reload(wait_until="domcontentloaded")
                 page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
                 self.assertTrue(page.locator("#location-save").is_visible())
+                self.assertEqual(page.locator("#remember-location").text_content(), "REMEMBER")
                 self.assertEqual(self.page_errors, [])
 
     def test_location_consent_gates_acquisition_and_focus_events_are_debounced(self) -> None:
@@ -1045,6 +1121,86 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.evaluate("() => { for(let index=0; index<12; index++) window.dispatchEvent(new Event('focus')); }")
         page.wait_for_timeout(1000)
         self.assertLessEqual(len(requests), 2)
+        self.assertEqual(self.page_errors, [])
+
+    def test_single_visitor_eligibility_scheduler_dispatch_and_response_latency(self) -> None:
+        self.diagnostic_enabled = True
+        self.install_claim_due_diagnostics()
+        page = self.new_page(1280, 800, confirm_location=False)
+        page.locator("#location-latitude").fill("40")
+        page.locator("#location-longitude").fill("-75")
+        confirmed_at = time.monotonic()
+        with page.expect_response(self.location_response_predicate(page, 40, -75)) as location_response:
+            page.locator("#location-save").click()
+        self.assertEqual(location_response.value.status, 200)
+        response_at = time.monotonic()
+        interval_patch = patch.object(monitor, "NORMAL_ACQUISITION_INTERVAL_SECONDS", 0.05)
+        interval_patch.start()
+        self.addCleanup(interval_patch.stop)
+        page.evaluate("fetch('/status?active=1', {cache:'no-store'})")
+        session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        self.wait_for_calls(1)
+        first_provider_event = self.provider.diagnostic_events[0]
+        scheduled_at = session.last_scheduled_at
+        self.assertGreaterEqual(scheduled_at, 0)
+        self.assertLessEqual(scheduled_at - confirmed_at, 0.5)
+        provider_start = first_provider_event["at"]
+        confirmation_to_request = provider_start - confirmed_at
+        self.record_diagnostic(
+            "single_visitor_latency",
+            confirmation_to_provider_request_seconds=confirmation_to_request,
+            location_response_seconds=response_at - confirmed_at,
+            scheduler_scheduled_at_monotonic=scheduled_at,
+            provider_request_started_at_monotonic=provider_start,
+            status=session.state.payload.get("acquisition_status"),
+        )
+        self.assertLess(confirmation_to_request, 1.0)
+
+        active_id = session.session_id
+        with session.lease.lock:
+            session.lease.last_seen = time.monotonic() - 13
+        with session.state.lock:
+            session.state.position_observed_at_monotonic = time.monotonic() - monitor.POSITION_FRESHNESS_SECONDS - 2
+        with self.sessions.lock:
+            session.last_fetch_at = time.monotonic() - 300
+            self.sessions.next_acquisition_at = 0
+            session.refresh_reasons.add("activation")
+            session.refresh_requested_at = time.monotonic()
+        reactivation_started = time.monotonic()
+        page.evaluate("fetch('/status?active=1', {cache:'no-store'})")
+        self.sessions.wake.set()
+        self.wait_for_calls(2, timeout=4)
+        reactivation_request = self.provider.diagnostic_events[1]["at"]
+        self.assertLess(reactivation_request - reactivation_started, 4.0)
+        self.record_diagnostic("reactivation_latency", seconds=reactivation_request - reactivation_started)
+
+        with session.state.lock:
+            session.state.position_observed_at_monotonic = time.monotonic() - monitor.POSITION_FRESHNESS_SECONDS - 2
+        session.initial_acquisition_granted = True
+        with self.sessions.lock:
+            session.last_fetch_at = time.monotonic() - 300
+            self.sessions.next_acquisition_at = 0
+            session.refresh_reasons.add("activation")
+            session.refresh_requested_at = time.monotonic()
+        self.sessions.wake.set()
+        self.wait_for_calls(3, timeout=4)
+        stale_request = self.provider.diagnostic_events[2]["at"]
+        self.assertLess(stale_request - reactivation_request, 4.0)
+        self.record_diagnostic("stale_cache_recovery", seconds=stale_request - reactivation_request)
+
+        inactive, _ = self.sessions.get_or_create()
+        self.assertIsNotNone(inactive)
+        self.assertNotEqual(inactive.session_id, active_id)
+        self.sessions.touch(inactive, active=False)
+        inactive.refresh_reasons.add("manual")
+        with self.sessions.lock:
+            self.sessions.next_acquisition_at = 0
+        self.sessions.wake.set()
+        self.wait_for_calls(4, timeout=4)
+        self.assertEqual(self.provider.diagnostic_events[3]["latitude"], session.settings.latitude)
+        self.assertFalse(inactive.lease.active())
+        self.assertNotEqual(inactive.state.payload.get("acquisition_status"), "acquiring")
+        self.record_diagnostic("inactive_visitor_did_not_block", active_request_at=self.provider.diagnostic_events[3]["at"])
         self.assertEqual(self.page_errors, [])
 
     def test_last_known_contact_is_counted_labelled_and_expires(self) -> None:
@@ -1225,8 +1381,11 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.assertEqual(photo_layout["background"], "rgb(5, 8, 13)")
             self.assertTrue(page.locator(".aircraft-photo-credit").is_visible())
 
-        viewports = (("desktop", 1366, 768), ("tablet", 768, 1024),
-                     ("mobile-320", 320, 568), ("mobile-375", 375, 812), ("mobile-390", 390, 844))
+        viewports = (("mobile-320", 320, 568), ("mobile-375", 375, 812),
+                 ("mobile-390", 390, 844), ("mobile-430", 430, 844),
+                 ("mobile-600", 600, 900), ("tablet-768", 768, 1024),
+                 ("tablet-1024", 1024, 900), ("desktop-1440", 1440, 900),
+                 ("desktop-1920", 1920, 1080))
         for label, width, height in viewports:
             with self.subTest(viewport=label):
                 screenshot_dir = self.ARTIFACT_ROOT / label
@@ -1243,10 +1402,18 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
                 self.assertGreater(page.evaluate("window.__overheadMaps[0].layers.size"), 1)
                 map_width = page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width")
+                if width > 700:
+                    radar_open = page.locator("#wall").evaluate("element => element.classList.contains('radar-open')")
+                    expected_map_width = (
+                        max(567.6, min(width * 0.3828, 739.2))
+                        if radar_open
+                        else max(900, min(width * 0.64, 1220))
+                    )
+                    self.assertAlmostEqual(map_width, expected_map_width, delta=1)
                 map_instances = page.evaluate("window.__overheadMaps.length")
                 information_box = page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
 
-                if label == "desktop":
+                if width > 700:
                     page.clock.fast_forward(9999)
                     self.assertTrue(page.locator("#route-photo-panel").is_hidden())
                     page.clock.fast_forward(1)
@@ -1291,16 +1458,18 @@ class BrowserAcceptanceTests(unittest.TestCase):
                       mapDisplay:getComputedStyle(document.querySelector('#route-map')).display,
                       mapRect:document.querySelector('#route-map').getBoundingClientRect().toJSON()
                     })"""))
-                    page.evaluate("window.__stalePhotoLoad = document.querySelector('#aircraft-photo').onload")
-                    with self.state.lock:
-                        self.state.payload["aircraft_id"] = "DEF456"
-                        self.state.payload["callsign"] = "TST456"
-                    publish_photo("fixture-two")
-                    page.clock.fast_forward(2000)
-                    wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-two"))
-                    page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
-                    self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                    self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
+                    if width == 1440:
+                        page.evaluate("window.__stalePhotoLoad = document.querySelector('#aircraft-photo').onload")
+                    if width == 1440:
+                        with self.state.lock:
+                            self.state.payload["aircraft_id"] = "DEF456"
+                            self.state.payload["callsign"] = "TST456"
+                        publish_photo("fixture-two")
+                        page.clock.fast_forward(2000)
+                        wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-two"))
+                        page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
+                        self.assertTrue(page.locator("#route-photo-panel").is_hidden())
+                        self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
                 else:
                     for _ in range(25):
                         if not page.locator("#route-photo-panel").is_hidden():
@@ -1334,7 +1503,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
                 self.assertEqual(page.evaluate("window.__overheadMaps.length"), map_instances)
                 self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_width)
-                if label.startswith("mobile-"):
+                if width <= 700:
                     page.clock.fast_forward(10000)
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden())
                     publish_photo("", available=False)
@@ -1410,6 +1579,78 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(self.page_errors, [])
         self.assertEqual(self.external_requests, [])
 
+    def test_real_chromium_snapshot_failure_isolated_from_active_aircraft_tracking(self) -> None:
+        page = self.new_page(1280, 800)
+        self.wait_for_text(page, "#mode", lambda text: text == "Live")
+        self.wait_for_calls(1)
+        if not page.locator("#wall").evaluate("element => element.classList.contains('radar-open')"):
+            page.locator("#radar-toggle").click()
+        page.locator("#track-flight").wait_for(state="visible")
+        page.locator("#track-flight").fill("TST703")
+        page.locator("#track-button").click()
+        self.wait_for_text(page, "#track-button", lambda text: text == "STOP")
+        self.wait_for_text(page, "#mode", lambda text: text == "Live")
+        session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        self.assertTrue(session.tracker.snapshot()["active"])
+        self.assertEqual(self.tracker.snapshot()["query"], "TST703")
+
+        def capture() -> dict:
+            return page.evaluate("""async () => {
+                const response=await fetch('/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({radar:true,sound_enabled:false,commentary_enabled:true})});
+                return {status:response.status,body:await response.json()};
+            }""")
+
+        successful = capture()
+        self.assertEqual(successful["status"], 201, successful)
+        snapshot_record = successful["body"]["snapshot"]
+        from PIL import Image
+        for variant in ("desktop", "mobile"):
+            with Image.open(session.snapshots.root / snapshot_record[variant]) as image:
+                expected_size = monitor.SnapshotStore.DESKTOP_VIEWPORT if variant == "desktop" else monitor.SnapshotStore.MOBILE_VIEWPORT
+                self.assertEqual(image.size, expected_size)
+        self.assertTrue(session.snapshots.delete(snapshot_record["id"]))
+        self.assertTrue(session.tracker.snapshot()["active"])
+        before_tracking = len(self.provider.targeted_requests)
+        session.last_snapshot_at = 0
+        session.snapshots.last_snapshot_at = 0
+
+        original_renderer = session.snapshots._render_pair
+        captured_id: list[str] = []
+
+        def fail_after_real_browser_started(snapshot_id, radar, base_url, desktop_path, mobile_path, visitor_session_id=None):
+            captured_id.append(snapshot_id)
+            try:
+                original_renderer(snapshot_id, radar, base_url, desktop_path, mobile_path, visitor_session_id)
+            finally:
+                raise RuntimeError("controlled Chromium snapshot failure after real render")
+
+        session.snapshots._render_pair = fail_after_real_browser_started
+        try:
+            failed = capture()
+        finally:
+            session.snapshots._render_pair = original_renderer
+        self.assertEqual(failed["status"], 503, failed)
+        self.assertIn("controlled Chromium snapshot failure", failed["body"]["error"])
+        self.assertEqual(len(captured_id), 1)
+        self.assertEqual(session.snapshots.pending, {})
+        self.assertFalse(any(session.snapshots.root.glob("*_desktop.png")))
+        self.assertFalse(any(session.snapshots.root.glob("*_mobile.png")))
+        self.assertEqual(session.snapshots.list(), [])
+        self.assertTrue(session.tracker.snapshot()["active"])
+        self.assertEqual(session.tracker.snapshot()["query"], "TST703")
+        self.wait_for_calls(before_tracking + 1, timeout=35)
+        self.wait_for_text(page, "#mode", lambda text: text == "Live", timeout=8)
+
+        session.last_snapshot_at = 0
+        session.snapshots.last_snapshot_at = 0
+        retried = capture()
+        self.assertEqual(retried["status"], 201, retried)
+        self.assertEqual(len(session.snapshots.list()), 1)
+        self.assertEqual(session.tracker.snapshot()["query"], "TST703")
+        self.assertEqual(self.page_errors, [])
+        self.assertEqual(self.external_requests, [])
+
     def test_two_browser_contexts_keep_locations_tracking_and_ranges_independent(self) -> None:
         page_a = self.new_page(1280, 800, {"latitude": 41.8781, "longitude": -87.6298})
         cookies_a = page_a.context.cookies(self.base_url)
@@ -1441,6 +1682,9 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         page_a.locator("#zoom-out").click()
         self.wait_for_text(page_a, "#radar-range", lambda text: text == "30 NM")
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and session_a.settings.radius_nm != 30:
+            time.sleep(0.01)
         self.assertEqual(session_a.settings.radius_nm, 30)
         self.assertEqual(session_b.settings.radius_nm, 25)
 
@@ -1564,6 +1808,167 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.wait_for_timeout(100)
         self.assertEqual(page.evaluate("window.__locationCalls"), 0)
         self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "manual")
+
+    def test_manual_location_choice_persists_in_browser_storage_after_reload(self) -> None:
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        self.contexts.append(context)
+        context.add_init_script(LEAFLET_SHIM)
+        context.add_init_script("""
+          Object.defineProperty(navigator,'permissions',{value:{query:()=>Promise.resolve({state:'prompt'})}});
+          window.__locationCalls=0;
+          Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:()=>window.__locationCalls++}});
+        """)
+        context.route("**/*", self._offline_route)
+        page = context.new_page()
+        page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        page.goto(self.base_url + "/", wait_until="domcontentloaded")
+        page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.evaluate("window.__locationCalls"), 0)
+
+        remember_button = page.locator("#remember-location")
+        remember_button.click()
+        self.assertEqual(remember_button.text_content(), "FORGET")
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        page.locator("#location-latitude").fill("35")
+        page.locator("#location-longitude").fill("-120.75")
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"), None)
+        with page.expect_response(self.location_response_predicate(page, 35, -120.75)) as location_response:
+            page.locator("#location-save").click()
+        self.assertTrue(location_response.value.json()["saved"])
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
+
+        page.reload(wait_until="domcontentloaded")
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        page.locator("#settings-toggle").click()
+        page.locator("#settings-location").click()
+        self.wait_for_class(page, "#location-backdrop", "open")
+        remember_button = page.locator("#remember-location")
+        self.assertEqual(remember_button.text_content(), "FORGET")
+        remember_button.click()
+        self.assertEqual(remember_button.text_content(), "REMEMBER")
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        remember_button.click()
+        self.assertEqual(remember_button.text_content(), "FORGET")
+        self.assertEqual(
+            page.evaluate("""() => ({
+                remembered: localStorage.getItem('overhead-remembered-location-v1'),
+                mode: localStorage.getItem('overhead-location-mode-v1'),
+            })"""),
+            {"remembered": None, "mode": None},
+        )
+        with page.expect_response(self.location_response_predicate(page, 35, -120.75)) as recommit:
+            page.locator("#location-save").click()
+        self.assertTrue(recommit.value.json()["saved"])
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        page.locator("#settings-toggle").click()
+        self.bind_page_session(page)
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and (
+            self.settings.latitude != 35 or self.settings.longitude != -120.75
+        ):
+            time.sleep(0.025)
+        self.assertAlmostEqual(self.settings.latitude, 35)
+        self.assertAlmostEqual(self.settings.longitude, -120.75)
+        self.assertEqual(page.evaluate("window.__locationCalls"), 0)
+        page.locator("#settings-toggle").click()
+        page.locator("#forget-location").click()
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
+        self.assertEqual(self.page_errors, [])
+
+    def test_remember_forget_survives_genuine_chromium_profile_restart(self) -> None:
+        profile_a = Path(self.temp.name) / "persistent-profile-a"
+        profile_b = Path(self.temp.name) / "independent-profile-b"
+        target = {"latitude": 35.25, "longitude": -120.75}
+
+        context = self.new_persistent_context(profile_a)
+        page = context.pages[0] if context.pages else context.new_page()
+        page.goto(self.base_url + "/", wait_until="domcontentloaded")
+        page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"), None)
+        page.locator("#location-latitude").fill(str(target["latitude"]))
+        page.locator("#location-longitude").fill(str(target["longitude"]))
+        page.locator("#remember-location").click()
+        self.assertEqual(page.locator("#remember-location").text_content(), "FORGET")
+        page.locator("#location-save").click()
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        self.wait_for_calls(1)
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), target)
+        self.bind_page_session(page)
+        returning_session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "persistent-profile" / "saved-before-restart.png"))
+        with returning_session.lease.lock:
+            returning_session.lease.last_seen = time.monotonic() - 13
+        context.close()
+        self.contexts.remove(context)
+
+        context = self.new_persistent_context(profile_a)
+        page = context.pages[0] if context.pages else context.new_page()
+        page.goto(self.base_url + "/", wait_until="domcontentloaded")
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), target)
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
+        page.locator("#settings-toggle").click()
+        page.locator("#settings-location").click()
+        self.wait_for_class(page, "#location-backdrop", "open")
+        remember_button = page.locator("#remember-location")
+        self.assertEqual(remember_button.text_content(), "FORGET")
+        remember_button.click()
+        self.assertEqual(remember_button.text_content(), "REMEMBER")
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        remember_button.click()
+        self.assertEqual(remember_button.text_content(), "FORGET")
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        with page.expect_response(self.location_response_predicate(page, target["latitude"], target["longitude"])) as recommit:
+            page.locator("#location-save").click()
+        self.assertTrue(recommit.value.json()["saved"])
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), target)
+        self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
+        page.locator("#settings-toggle").click()
+        self.bind_page_session(page)
+        returning_session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        self.assertAlmostEqual(returning_session.settings.latitude, target["latitude"])
+        self.assertAlmostEqual(returning_session.settings.longitude, target["longitude"])
+        self.assertIn(page.locator("#mode").text_content(), {"Starting", "Live", "Cached observations", "Scanning"})
+        self.assertTrue(returning_session.lease.active())
+        self.assertGreater(returning_session.active_lease_revision, 0)
+        page.locator("#settings-toggle").click()
+        page.locator("#forget-location").click()
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        context.close()
+        self.contexts.remove(context)
+
+        context = self.new_persistent_context(profile_a)
+        page = context.pages[0] if context.pages else context.new_page()
+        page.goto(self.base_url + "/", wait_until="domcontentloaded")
+        page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
+        self.assertTrue(page.evaluate("document.querySelector('#location-backdrop').classList.contains('open')"))
+        context.close()
+        self.contexts.remove(context)
+
+        independent = self.new_persistent_context(profile_b)
+        other_page = independent.pages[0] if independent.pages else independent.new_page()
+        other_page.goto(self.base_url + "/", wait_until="domcontentloaded")
+        other_page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
+        self.assertIsNone(other_page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
+        self.assertEqual(self.external_requests, [])
+        independent.close()
+        self.contexts.remove(independent)
 
     def test_location_permission_denial_keeps_dynamic_preference_and_explicit_activation_can_resume(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
@@ -1704,7 +2109,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
             time.sleep(0.025)
         page.locator("#settings-toggle").click()
         page.locator("#settings-location").click()
-        self.wait_for_input_value(page, "#location-latitude", lambda value: abs(float(value) - 34.0522) < 0.0001)
+        # Status responses intentionally disclose only a coarse home center.
+        # Exact coordinates remain in this visitor's server-side session and
+        # are sent back only after explicit confirmation in the location dialog.
+        self.wait_for_input_value(page, "#location-latitude", lambda value: abs(float(value) - 34.05) < 0.001)
         revision_before_location = self.state.location_revision
         page.locator("#location-latitude").fill("34.0522")
         page.locator("#location-longitude").fill("-118.2437")

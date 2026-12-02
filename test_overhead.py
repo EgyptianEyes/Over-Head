@@ -567,18 +567,16 @@ class OverHeadTests(unittest.TestCase):
 
     def test_route_brand_matches_edited_composition_without_affecting_layout(self):
         self.assertIn(b".flight-heading { position:relative", PAGE)
-        self.assertIn(b".route-visual { position:absolute; top:clamp(-126px,-13.5vh,-112px); right:0", PAGE)
+        self.assertIn(b".route-visual { position:absolute; top:clamp(-126px,-13.5vh,-112px); right:clamp(10px,2vw,40px)", PAGE)
         self.assertIn(b".route-brand { position:absolute; top:0", PAGE)
         self.assertIn(b"background:linear-gradient(90deg", PAGE)
         self.assertIn(b".route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px)", PAGE)
-        self.assertIn(b"left:calc(50% + clamp(18px,1.2vw,24px))", PAGE)
+        self.assertIn(b"left:auto; right:clamp(-100px,calc(4vw - 70px),8px)", PAGE)
         self.assertIn(b"async function fitLogoArtwork(img)", PAGE)
 
     def test_route_map_remains_ten_percent_larger_and_route_has_25_percent_padding(self):
-        self.assertIn(b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px)", PAGE)
-        self.assertIn(b"height:clamp(277.2px,33vh,376.2px)", PAGE)
-        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:0; transform:none; width:clamp(900px,64vw,1220px)", PAGE)
-        self.assertIn(b"height:clamp(316.8px,38.28vh,415.8px)", PAGE)
+        self.assertIn(b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }", PAGE)
+        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }", PAGE)
         self.assertIn(b"const horizontalPadding=.25;", PAGE)
         self.assertIn(b"const verticalPadding=radarOpen?.25:.22;", PAGE)
         self.assertIn(b"size.x*(1-horizontalPadding*2)", PAGE)
@@ -589,7 +587,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"brightness(.62)", PAGE)
         self.assertIn(b"linear-gradient(to right,#000207", PAGE)
         self.assertIn(b"linear-gradient(to bottom,#02050a", PAGE)
-        self.assertIn(b"rgba(2,5,10,0) 31%", PAGE)
+        self.assertIn(b"rgba(0,2,7,.18) 31%", PAGE)
         self.assertIn(b"border:0", PAGE)
         self.assertIn(b"box-shadow:none", PAGE)
 
@@ -637,7 +635,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"OverHead Acherus Militant", PAGE)
 
     def test_main_panel_allows_airline_logo_to_cross_border(self):
-        self.assertIn(b"main { position:relative; min-height:0; border:1px solid var(--line)", PAGE)
+        self.assertIn(b"main { position:relative; z-index:1; min-height:0; border:1px solid var(--line)", PAGE)
         self.assertIn(b"overflow:visible", PAGE)
         self.assertIn(b".route-brand { position:absolute", PAGE)
         self.assertIn(b"z-index:20", PAGE)
@@ -708,7 +706,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_map_keeps_horizontal_position_brightness_and_vertical_feathering(self):
         self.assertIn(b"top:clamp(90.882px,10.3275vh,99.144px)", PAGE)
-        self.assertIn(b"left:calc(50% + clamp(18px,1.2vw,24px))", PAGE)
+        self.assertIn(b"left:auto; right:clamp(-100px,calc(4vw - 70px),8px)", PAGE)
         self.assertIn(b"linear-gradient(to right,#000207", PAGE)
         self.assertIn(b"linear-gradient(to bottom,#02050a", PAGE)
         self.assertIn(b"opacity:.78", PAGE)
@@ -726,11 +724,11 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"if(soundEnabled)pulseBrandLogo(); playTone();", PAGE)
 
     def test_route_map_progressively_brightens_toward_centre(self):
-        self.assertIn(b".route-map::before", PAGE)
+        self.assertIn(b"#route-map::before", PAGE)
         self.assertIn(b"radial-gradient(ellipse at center", PAGE)
-        self.assertIn(b"rgba(232,246,255,.28) 0%", PAGE)
-        self.assertIn(b"rgba(108,154,172,.16) 28%", PAGE)
-        self.assertIn(b"rgba(108,154,172,0) 70%", PAGE)
+        self.assertIn(b"rgba(232,246,255,.20) 0%", PAGE)
+        self.assertIn(b"rgba(108,154,172,.12) 30%", PAGE)
+        self.assertIn(b"rgba(108,154,172,0) 74%", PAGE)
         self.assertIn(b"mix-blend-mode:screen", PAGE)
 
     def test_route_viewport_keeps_quarter_padding_with_radar_open(self):
@@ -780,11 +778,11 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"pointer-events:auto; z-index:0", PAGE)
 
     def test_left_map_feather_extends_further_than_right(self):
-        self.assertIn(b"rgba(0,2,7,.72) 12%", PAGE)
-        self.assertIn(b"rgba(0,2,7,.30) 24%", PAGE)
-        self.assertIn(b"rgba(0,2,7,0) 38%", PAGE)
-        self.assertIn(b"rgba(2,5,10,0) 69%", PAGE)
-        self.assertIn(b"rgba(2,5,10,.28) 81%", PAGE)
+        self.assertIn(b"rgba(0,2,7,.78) 10%", PAGE)
+        self.assertIn(b"rgba(0,2,7,.46) 19%", PAGE)
+        self.assertIn(b"rgba(0,2,7,0) 46%", PAGE)
+        self.assertIn(b"rgba(2,5,10,0) 72%", PAGE)
+        self.assertIn(b"rgba(2,5,10,.16) 83%", PAGE)
 
     def test_header_logo_is_preloaded_without_visible_placeholder(self):
         self.assertIn(b'class="brand-logo" id="brand-logo" alt="Over-Head"', PAGE)
@@ -974,6 +972,10 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"d.total+' CONTACTS  /  UPDATED '", PAGE)
         footer = PAGE[PAGE.index(b"<footer>"):PAGE.index(b"</footer>") + len(b"</footer>")]
         self.assertNotIn(b"footer-status", footer)
+        content = PAGE[PAGE.index(b'<div class="content">'):PAGE.index(b'<footer>')]
+        self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', content)
+        self.assertIn(b"#footer-status { position:relative; z-index:5; grid-column:1; grid-row:2;", PAGE)
+        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:2; grid-row:2; }", PAGE)
         self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', PAGE)
 
     def test_route_direction_animation_survives_status_refreshes(self):
@@ -993,10 +995,18 @@ class OverHeadTests(unittest.TestCase):
 
     def test_location_selector_fetches_saved_home_when_needed(self):
         self.assertIn(b"async function openLocationSelector()", PAGE)
-        self.assertIn(b"const response=await fetch('/status?active=0&bootstrap=1&t='+Date.now(),{cache:'no-store'})", PAGE)
-        self.assertIn(b"lat=Number(status.home_latitude); lon=Number(status.home_longitude)", PAGE)
+        self.assertIn(b"const rememberedLocationKey='overhead-remembered-location-v1'", PAGE)
+        self.assertIn(b"const savedLocation=rememberedLocation()", PAGE)
+        self.assertNotIn(b"fetch('/status?active=0&bootstrap=1", PAGE)
         self.assertNotIn(b"51.5074", PAGE)
         self.assertNotIn(b"-0.1278", PAGE)
+
+    def test_remember_location_is_opt_in_and_has_forget_control(self):
+        self.assertIn(b'id="remember-location" type="button" aria-pressed="false">REMEMBER', PAGE)
+        self.assertIn(b'id="forget-location" type="button">FORGET SAVED LOCATION', PAGE)
+        self.assertIn(b"button.textContent=remember?'FORGET':'REMEMBER'", PAGE)
+        self.assertIn(b"if(rememberLocationRequested)", PAGE)
+        self.assertIn(b"localStorage.removeItem(rememberedLocationKey)", PAGE)
 
     def test_location_save_refreshes_ui_immediately(self):
         self.assertIn(b"pageLocationConfirmed=true;\n        closeLocationSelector();\n        await update();", PAGE)
@@ -1084,9 +1094,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"renderAltitude(d.altitude)", PAGE)
 
     def test_left_map_feather_blends_into_panel_without_vertical_seam(self):
-        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 3%", PAGE)
+        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%", PAGE)
         self.assertIn(b".route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none;", PAGE)
-        self.assertIn(b"rgba(2,5,10,0) 69%", PAGE)
+        self.assertIn(b"rgba(2,5,10,0) 72%", PAGE)
 
     def test_footer_uses_normal_capitalization(self):
         self.assertIn(b"Data: ", PAGE)
@@ -1242,7 +1252,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"byId('location-backdrop').classList.remove('open');", close_handler)
         self.assertNotIn(b"setRadar(true);", close_handler)
         self.assertIn(b"byId('location-close').addEventListener('click',closeLocationSelector)", PAGE)
-        self.assertIn(b"byId('location-cancel').addEventListener('click',closeLocationSelector)", PAGE)
+        self.assertNotIn(b'id="location-cancel"', PAGE)
         self.assertIn(b"if(event.target===byId('location-backdrop'))closeLocationSelector()", PAGE)
         self.assertIn(b"if(byId('location-backdrop').classList.contains('open'))closeLocationSelector()", PAGE)
 
@@ -1272,7 +1282,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_closed_radar_map_is_wider_but_same_height(self):
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:0; transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
             PAGE,
         )
         self.assertIn(
@@ -1288,7 +1298,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"size.y*(1-verticalPadding*2)", PAGE)
 
     def test_map_left_separator_is_explicitly_covered(self):
-        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 3%", PAGE)
+        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%", PAGE)
         self.assertIn(b".route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none;", PAGE)
         self.assertIn(b"border-radius:0;", PAGE)
 
@@ -1302,7 +1312,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_closed_map_has_no_manual_left_shift_or_visible_box_edge(self):
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:0; transform:none;",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none;",
             PAGE,
         )
         self.assertIn(b"border-radius:0;", PAGE)
@@ -1397,14 +1407,27 @@ class OverHeadTests(unittest.TestCase):
         self.assertEqual(detail["reason"], "low aircraft too far from route endpoints")
 
     def test_adsblol_routeset_posts_callsign_and_live_position(self):
-        source = Path(__file__).with_name("monitor.py").read_text(encoding="utf-8")
-        self.assertIn('ADSLOL_ROUTESET_URL = "https://api.adsb.lol/api/0/routeset"', source)
-        self.assertIn('"planes": [{', source)
-        self.assertIn('"callsign": callsign', source)
-        self.assertIn('"lat": latitude', source)
-        self.assertIn('"lng": longitude', source)
-        self.assertNotIn('("adsb.im routeset", self._adsbim_routeset)', source)
-        self.assertIn('("ADSB.lol routeset", self._adsblol_routeset)', source)
+        class Response:
+            status = 200
+
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return b'{"route":"fixture"}'
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = FlightRouteStore(Path(tmp) / "routes.json")
+            plane = {"flight": "BAW703", "lat": 51.5, "lon": -0.1}
+            with patch("monitor.urllib.request.urlopen", return_value=Response()) as urlopen:
+                result = store._adsblol_routeset("BAW703", plane)
+
+            self.assertEqual(result, {"route": "fixture"})
+            request = urlopen.call_args.args[0]
+            self.assertEqual(request.full_url, "https://api.adsb.lol/api/0/routeset")
+            self.assertEqual(request.get_method(), "POST")
+            self.assertEqual(
+                json.loads(request.data),
+                {"planes": [{"callsign": "BAW703", "lat": 51.5, "lng": -0.1}]},
+            )
 
     def test_adsblol_provider_flag_is_diagnostic_not_authority(self):
         source = Path(__file__).with_name("monitor.py").read_text(encoding="utf-8")
@@ -1420,11 +1443,48 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b".wall.radar-open .header-tools { transform:translateY(calc(-15% - 7px)); }", PAGE)
 
     def test_adsblol_is_first_free_route_provider(self):
-        source = Path(__file__).with_name("monitor.py").read_text(encoding="utf-8")
-        self.assertNotIn("ADSBIM_ROUTESET_URL", source)
-        adsblol = source.index('("ADSB.lol routeset", self._adsblol_routeset)')
-        legacy = source.index('("ADSB.lol route", self._adsblol)')
-        self.assertLess(adsblol, legacy)
+        class Airports:
+            records = {
+                "LHR": {"latitude": 51.4700, "longitude": -0.4543},
+                "JFK": {"latitude": 40.6413, "longitude": -73.7781},
+            }
+
+            def get(self, code): return dict(self.records.get(code, {}))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = FlightRouteStore(Path(tmp) / "routes.json", airports=Airports())
+            called = []
+
+            def standing(callsign, plane):
+                called.append("ADSB.lol standing route")
+                return {}
+
+            def routeset(callsign, plane):
+                called.append("ADSB.lol routeset")
+                return {}
+
+            def route(callsign, plane):
+                called.append("ADSB.lol route")
+                return {
+                    "_airports": [{"iata": "LHR"}, {"iata": "JFK"}],
+                    "airline_code": "BAW", "number": "703", "callsign": callsign,
+                }
+
+            aircraft = {
+                "flight": "BAW703", "lat": 51.47, "lon": -0.45,
+                "alt_baro": 33000,
+            }
+            with patch.object(store, "_adsblol_standing", side_effect=standing), patch.object(
+                store, "_adsblol_routeset", side_effect=routeset
+            ), patch.object(store, "_adsblol", side_effect=route):
+                result = store.get(aircraft)
+
+            self.assertEqual(result["route"], "LHR to JFK")
+            self.assertEqual(called, [
+                "ADSB.lol standing route",
+                "ADSB.lol routeset",
+                "ADSB.lol route",
+            ])
 
     def test_adsblol_routeset_uses_same_live_position_payload(self):
         source = Path(__file__).with_name("monitor.py").read_text(encoding="utf-8")
@@ -2023,7 +2083,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"grid-template-columns:minmax(0,1fr);", PAGE)
 
     def test_mobile_main_view_compacts_route_map_and_metrics_without_scrolling(self):
-        self.assertIn(b"grid-template-rows:minmax(0,1fr) auto auto;", PAGE)
+        self.assertIn(b"grid-template-rows:minmax(0,1fr) auto;", PAGE)
         self.assertIn(b"grid-template-columns:repeat(2,minmax(0,1fr));", PAGE)
         self.assertIn(b"height:calc(100% - 31px);", PAGE)
         self.assertIn(b".footer-credits {", PAGE)
@@ -2050,11 +2110,11 @@ class OverHeadTests(unittest.TestCase):
 
     def test_desktop_radar_geometry_rules_are_still_present_unchanged(self):
         self.assertIn(
-            b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:0; transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
             PAGE,
         )
         self.assertIn(
@@ -2080,11 +2140,11 @@ class OverHeadTests(unittest.TestCase):
     def test_desktop_layout_remains_outside_mobile_fill_fix(self):
         # Desktop remains a full-width panel with its responsive radar/map layout.
         self.assertIn(
-            b"main { position:relative; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:1fr; overflow:visible;",
+            b"main { position:relative; z-index:1; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:1fr; overflow:visible;",
             PAGE,
         )
         self.assertIn(
-            b".information { position:relative; min-width:0; padding:clamp(26px,4vw,76px); display:flex; flex-direction:column; justify-content:space-between; }",
+            b".information { position:relative; z-index:2; min-width:0; padding:clamp(26px,4vw,76px); display:flex; flex-direction:column; justify-content:space-between; }",
             PAGE,
         )
 
@@ -2094,13 +2154,13 @@ class OverHeadTests(unittest.TestCase):
             PAGE,
         )
         self.assertIn(
-            b"display:grid;\n        grid-template-columns:minmax(0,1fr);\n        grid-template-rows:minmax(0,1fr) auto auto;",
+            b"display:grid;\n        grid-template-columns:minmax(0,1fr);\n        grid-template-rows:minmax(0,1fr) auto;",
             PAGE,
         )
 
     def test_mobile_footer_uses_three_explicit_credit_lines_without_truncation(self):
         self.assertEqual(PAGE.count(b'class="footer-credit-line footer-credit-line-'), 3)
-        self.assertIn(b"grid-template-rows:34px minmax(270px,1fr) auto auto;", PAGE)
+        self.assertIn(b"grid-template-rows:34px minmax(270px,1fr) auto;", PAGE)
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertIn(b"font-size:10px;", mobile)
         self.assertIn(b".footer-attribution { white-space:normal; }", mobile)
@@ -2190,9 +2250,9 @@ class OverHeadTests(unittest.TestCase):
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertIn(b"height:31px;", mobile)
         self.assertIn(b".route-brand-logo { max-height:31px; }", mobile)
-        self.assertIn(b"left:5%;", mobile)
-        self.assertIn(b"right:5%;", mobile)
-        self.assertIn(b"width:90%;", mobile)
+        self.assertIn(b"left:3%;", mobile)
+        self.assertIn(b"right:3%;", mobile)
+        self.assertIn(b"width:94%;", mobile)
         self.assertIn(b"top:31px;", mobile)
 
     def test_mobile_flight_heading_reserves_space_for_identity(self):
@@ -2205,7 +2265,7 @@ class OverHeadTests(unittest.TestCase):
             PAGE,
         )
         self.assertIn(
-            b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
 
@@ -2224,7 +2284,7 @@ class OverHeadTests(unittest.TestCase):
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertIn(b"#footer-status {", mobile)
         self.assertIn(b"position:absolute;", mobile)
-        self.assertIn(b"grid-row:3;", mobile)
+        self.assertIn(b"grid-row:2;", mobile)
         self.assertIn(b"font-size:13px;", mobile)
         self.assertIn(b"overflow-wrap:anywhere;", mobile)
 
@@ -2373,7 +2433,93 @@ class OverHeadTests(unittest.TestCase):
         gitignore = Path(__file__).with_name(".gitignore").read_text(encoding="utf-8")
         self.assertIn("screenshots/", gitignore.splitlines())
 
+    def test_snapshot_renderer_reports_browser_startup_and_render_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SnapshotStore(Path(tmp) / "screenshots")
+            class Chromium:
+                def launch(self, **kwargs):
+                    raise RuntimeError("error while loading shared libraries: libfixture.so")
 
+            class Playwright:
+                chromium = Chromium()
+
+            class PlaywrightContext:
+                def __enter__(self):
+                    return Playwright()
+
+                def __exit__(self, *args):
+                    return False
+
+            class PlaywrightModule:
+                @staticmethod
+                def sync_playwright():
+                    return PlaywrightContext()
+
+            with patch.dict("sys.modules", {"playwright": object(), "playwright.sync_api": PlaywrightModule()}):
+                with self.assertRaisesRegex(RuntimeError, "required system libraries") as caught:
+                    store._render_pair("snapshot", False, "http://127.0.0.1", Path(tmp) / "d.png", Path(tmp) / "m.png")
+            self.assertIn("libfixture.so", str(caught.exception))
+
+            class RenderPage:
+                context = None
+
+                def goto(self, *args, **kwargs):
+                    raise RuntimeError("controlled page rendering failure")
+
+                def close(self): pass
+
+            class RenderBrowser:
+                def __init__(self, fail_cleanup=False, render_page=None):
+                    self.fail_cleanup = fail_cleanup
+                    self.render_page = render_page or RenderPage()
+
+                def new_page(self, **kwargs): return self.render_page
+                def close(self):
+                    if self.fail_cleanup:
+                        raise RuntimeError("controlled browser cleanup failure")
+
+            class LaunchedChromium:
+                def __init__(self, fail_cleanup=False, render_page=None):
+                    self.browser = RenderBrowser(fail_cleanup, render_page)
+
+                def launch(self, **kwargs): return self.browser
+
+            def invoke_renderer(chromium, expected, cleanup_detail=None):
+                playwright = type("Playwright", (), {"chromium": chromium})()
+                context = type("PlaywrightContext", (), {
+                    "__enter__": lambda self: playwright,
+                    "__exit__": lambda self, *args: False,
+                })()
+                module = type("PlaywrightModule", (), {"sync_playwright": staticmethod(lambda: context)})()
+                with patch.dict("sys.modules", {"playwright": object(), "playwright.sync_api": module}):
+                    with self.assertRaisesRegex(RuntimeError, expected) as caught:
+                        store._render_pair("snapshot", False, "http://127.0.0.1", Path(tmp) / "d.png", Path(tmp) / "m.png")
+                if cleanup_detail:
+                    self.assertIn(cleanup_detail, str(caught.exception))
+                return str(caught.exception)
+
+            render_error = invoke_renderer(LaunchedChromium(), "Chromium started, but rendering")
+            self.assertIn("controlled page rendering failure", render_error)
+            render_and_cleanup_error = invoke_renderer(
+                LaunchedChromium(fail_cleanup=True), "Chromium started, but rendering",
+                "cleanup also failed: controlled browser cleanup failure",
+            )
+            self.assertIn("controlled page rendering failure", render_and_cleanup_error)
+
+            class ReadyPage:
+                context = None
+                def goto(self, *args, **kwargs): pass
+                def wait_for_function(self, *args, **kwargs): pass
+                def evaluate(self, *args, **kwargs): return None
+                def wait_for_timeout(self, *args, **kwargs): pass
+                def screenshot(self, **kwargs): pass
+                def close(self): pass
+
+            cleanup_error = invoke_renderer(
+                LaunchedChromium(fail_cleanup=True, render_page=ReadyPage()),
+                "browser cleanup failed", "controlled browser cleanup failure",
+            )
+            self.assertNotIn("rendering failed", cleanup_error)
 
 # Provider regression tests consolidated from test_overhead_failover.py and test_v92.py.
 import email.message
@@ -2728,20 +2874,22 @@ class VisitorSessionTests(unittest.TestCase):
         visitor_b = self.new_visitor()
         self.assertNotEqual(visitor_a, visitor_b)
 
-        self.assertEqual(self.request("POST", "/location", visitor_a, {"latitude": 51.5, "longitude": -0.1})[0], 200)
-        self.assertEqual(self.request("POST", "/location", visitor_b, {"latitude": 53.48, "longitude": -2.24})[0], 200)
+        self.assertEqual(self.request("POST", "/location", visitor_a, {"latitude": 51.5123, "longitude": -0.1234})[0], 200)
+        self.assertEqual(self.request("POST", "/location", visitor_b, {"latitude": 53.4876, "longitude": -2.2468})[0], 200)
         self.assertEqual(self.request("GET", "/radar-range?radius=40", visitor_a)[0], 200)
         self.assertEqual(self.request("POST", "/track", visitor_a, {"flight": "BA703"})[0], 200)
         self.assertEqual(self.request("POST", "/track", visitor_b, {"flight": "MAN42"})[0], 200)
 
         status_a = self.get_status(visitor_a)
         status_b = self.get_status(visitor_b)
-        self.assertEqual((status_a["home_latitude"], status_a["home_longitude"]), (51.5, -0.1))
-        self.assertEqual((status_b["home_latitude"], status_b["home_longitude"]), (53.48, -2.24))
+        self.assertEqual((status_a["home_latitude"], status_a["home_longitude"]), (51.51, -0.12))
+        self.assertEqual((status_b["home_latitude"], status_b["home_longitude"]), (53.49, -2.25))
         self.assertEqual(status_a["tracking_query"], "BA703")
         self.assertEqual(status_b["tracking_query"], "MAN42")
         self.assertEqual(status_a["radar_radius_nm"], 40)
         self.assertEqual(status_b["radar_radius_nm"], 25)
+        self.assertNotEqual(status_a["home_latitude"], 51.5123)
+        self.assertNotEqual(status_b["home_longitude"], -2.2468)
         self.assertEqual(self.config.read_text(encoding="utf-8"), self.original_config)
 
     def test_status_age_advances_without_refresh_and_expired_positions_are_sanitized(self):

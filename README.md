@@ -238,21 +238,30 @@ the cache is loaded at startup. If the cache is missing or unreadable, the
 store starts empty. A disk-write failure does not discard a successful route
 from the running process's memory.
 
-Failed identity lookups are suppressed in memory for 300 seconds (five
-minutes), then may be retried. This negative-cache interval is separate from
-the upstream ADSB.lol provider cooldown: HTTP 403/429 or an HTTP error carrying
-`Retry-After`
-pauses ADSB.lol requests across route endpoints, while the negative cache
-suppresses repeat resolution for the same callsign/registration identity. The
-provider cooldowns are in-memory and reset on process restart. Each cooldown is
-host-scoped: standing-data restrictions pause only the static endpoint, while
-`api.adsb.lol` restrictions pause its routeset and route endpoints together. For
-403, the affected service-group pause is at least five minutes; 429 uses at least
-five minutes when no `Retry-After` is supplied. A supplied delay is not shortened. When
+After a failed route lookup, the first background retry becomes eligible after
+60 seconds. Further failed retries use exponential backoff of 60, 120, 240 and
+then 300 seconds, capped at five minutes. This per-identity negative-cache
+backoff is in memory; its failure count is pruned after 300 seconds without a
+failure, so a later lookup starts again at the initial delay. Background retry
+timers recheck provider availability before requesting: if every usable
+provider is cooling down, the retry waits until the earliest cooldown deadline
+at which at least one provider can be tried. The later of that deadline and the
+negative-cache deadline controls eligibility. Provider cooldowns are separate,
+in-memory state and reset on process restart. They are host-scoped: standing-data
+restrictions pause only the static endpoint, while `api.adsb.lol` restrictions
+pause its routeset and route endpoints together. For 403, the affected
+service-group pause is at least five minutes; 429 uses at least five minutes
+when no `Retry-After` is supplied. A supplied delay is not shortened. When
 FlightAware returns HTTP 401, 402 or 403, its requests are disabled for one
-hour; that cooldown is also separate and in-memory. Concurrent lookups for the
-same registration (or, without one, the same cache identity) are serialized;
-unrelated identities can resolve concurrently.
+hour; that cooldown is also separate and in memory.
+
+Retries stop when there is no usable provider, the aircraft is no longer the
+selected identity, its location or tracking revision changes, its position is
+no longer fresh, or the visitor lease is inactive/expired. If all route
+enrichment workers are busy, the route retry remains queued and checks again
+after one second; it does not bypass the worker limit or issue a provider call.
+Concurrent lookups for the same registration (or, without one, the same cache
+identity) are serialized; unrelated identities can resolve concurrently.
 
 When no trustworthy route is available, the heading remains a regular-weight,
 muted `N/A to N/A`. Over-Head does not invent departure, arrival or remaining
@@ -299,10 +308,19 @@ Offline report and optional CSV export:
 ```bash
 python route_failures.py --config config.json
 python route_failures.py --config config.json --csv route-failures.csv
+python route_failures.py --config config.json --flight EXS1HE --date 2026-11-24
+python route_failures.py --config config.json --flight EXS1HE --date 2026-11-24 --registration G-JZBT
+python route_failures.py --config config.json --detailed
 ```
 
-The report lists unresolved/recovered flights, missing-airport counts and leading-zero
-fallback success rates. CSV includes the retained provider-attempt history.
+The concise report lists unresolved/recovered flights, missing-airport counts and
+leading-zero fallback success rates. `--flight` shows one retained, chronological
+investigation; `--detailed` prints all retained investigations. Reports include
+actual provider endpoint methods and safe parameters, timestamps/status/duration,
+returned airport codes, geographical decisions, alternative identifiers, cooldowns,
+retry/saturation decisions and final outcome. Request counts exclude cache checks and
+provider deferrals. The full bounded JSON history remains available in CSV and the
+SQLite database. Reports are read-only and never issue provider requests.
 
 ## Aircraft identity
 
@@ -472,9 +490,11 @@ orphan archives are reconciled at startup and once per minute; only directories
 whose modification time is at least 30 minutes old are removed. Recent archives
 remain on disk during that retention window and count toward the global snapshot
 limit. A returning browser with the same valid opaque cookie can reattach its
-recent snapshot archive after restart; its location and tracking state reset to
-operator defaults. Cleanup never follows UUID-directory symlinks or removes
-entries outside the snapshot root. Filenames include the capture time
+recent snapshot archive after restart. Server-side session state resets to
+operator defaults, but a visitor who previously enabled **REMEMBER** can have
+their selected location restored automatically from browser-local storage.
+Tracking state is not restored. Cleanup never follows UUID-directory symlinks
+or removes entries outside the snapshot root. Filenames include the capture time
 and available flight/registration/route identifiers, with `_desktop.png` and
 `_mobile.png` suffixes.
 
@@ -515,12 +535,19 @@ Settings currently provide:
 Closing ordinary Settings restores the radar state that was active before
 Settings was opened.
 
-The dedicated Leaflet location chooser opens on every ordinary page load and
-reload. It suggests the visitor's previous session location when available, but
-does not start acquisition until that page confirms a location. Browser current
-location is requested only after the visitor explicitly presses **USE MY CURRENT
-LOCATION**; simply opening the chooser does not prompt for geolocation permission.
-The chooser fits desktop, tablet, portrait and short landscape viewports. You can:
+First-time visitors must confirm a location before acquisition begins. On later
+visits, a visitor who pressed **REMEMBER** and then confirmed the location skips
+the chooser: the selected coordinates are restored from that browser's local
+storage. Visitors who did not opt in see the chooser again and must confirm
+their location. Remembered visitors can change their location at any time using
+**SELECT LOCATION** in Settings. Press **FORGET** in the chooser, or use
+**FORGET SAVED LOCATION** in Settings, to remove the saved coordinates and
+remembered preference; the next visit then requires confirmation again.
+
+Browser current location is requested only after the visitor explicitly presses
+**USE MY CURRENT LOCATION**; opening the chooser or restoring a remembered
+location never prompts for geolocation permission. The chooser fits desktop,
+tablet, portrait and short landscape viewports. You can:
 
 - use high-accuracy browser geolocation
 - click the map
@@ -531,25 +558,40 @@ The chooser fits desktop, tablet, portrait and short landscape viewports. You ca
 **USE MY CURRENT LOCATION** gently pulses as `LOCATING...` while the browser location
 request is in progress.
 
+The chooser's secondary button toggles between **REMEMBER** and **FORGET**.
+Press **REMEMBER** to opt in for this confirmation; neither the preference nor
+the coordinates are stored until **CONFIRM LOCATION** is pressed. Pressing
+**FORGET** clears any previously saved coordinates and preference immediately.
+Confirm remains the primary action. The chooser can still be closed without
+applying a pending change using its close button, the backdrop, or Escape.
+
 Each browser receives an independent, opaque session. Its selected location,
 radar range, tracked aircraft and snapshot library are kept in server memory and
 are not written to the operator's `config.json`. A session expires after 30
 minutes without an active browser heartbeat; refreshing an active page preserves
-its session. Browser geolocation is sent to the server for that session and is
-discarded when the session expires.
+its session. The exact selected coordinates are sent to the server when the
+location is applied so it can acquire nearby aircraft, and are discarded when
+the session expires. Routine status responses represent the home location only
+as a coarse map center, not as exact coordinates.
+
+Remembering is optional and browser-only. Remembered coordinates are not shared
+across browser profiles or visitors, are not stored in the operator's
+configuration, and are not retained in the server session beyond its ordinary
+lifetime.
 
 Location changes clear that visitor's previous aircraft and queue a fresh query.
 Queries share one server-wide acquisition scheduler, so a change can wait for the
 next available provider slot. The status shows when a request is queued. Other
-visitors' locations, tracked aircraft and radar ranges are unchanged. Cancelling,
-closing, clicking the backdrop or pressing Escape exits the location chooser
-without changing the underlying Flight/Radar panel.
+visitors' locations, tracked aircraft and radar ranges are unchanged. The chooser
+can be closed with its close button, by clicking the backdrop, or by pressing
+Escape without applying the pending location change.
 
 If a confirmed page returns from the background after its active lease has expired,
 the browser sends a debounced active heartbeat. A still-fresh observation is reused;
 otherwise acquisition is scheduled at the earliest eligible shared slot. The
-location confirmation dialog shown on a new load is distinct from this background
-recovery and is never bypassed by stored geolocation permission.
+location confirmation dialog shown on a new, non-remembered visit is distinct
+from this background recovery; stored geolocation permission alone never bypasses
+it. An explicitly remembered location is restored from browser-local storage.
 
 On first normal startup, if `config.json` is missing, Over-Head opens a dedicated
 location setup page and does not start live tracking until an explicit location
@@ -859,9 +901,15 @@ now fixed at 60 seconds, automatic updates at 15 seconds and explicit TRACK
 updates at 30 seconds; older
 `refresh_seconds` values no longer slow these monitor schedules.
 
-For later application updates, run `git pull --ff-only` from `/root/Over-Head`,
-update dependencies inside `.venv` if needed, and restart the service with
+For later updates to the **recommended reference installation**, run
+`git pull --ff-only` from `/opt/over-head`, update dependencies inside its
+`.venv` only when the approved requirements change, and restart with
 `systemctl restart over-head`.
+
+For an **existing deployment installed at `/root/Over-Head`**, run
+`git pull --ff-only` from `/root/Over-Head` and restart that deployment using its
+existing service procedure. Do not move an existing installation or change its
+configuration, ownership or permissions as part of an update.
 
 ### Windows PowerShell
 
@@ -963,8 +1011,8 @@ Explicit tracking and automatic selected-aircraft updates have independent
 lookup is scheduled promptly without waiting for the global geographic slot.
 Cadences and shared-cache expiry start at the request attempt, not its response.
 One acquisition worker serializes requests; network latency, cooldowns and budgets
-can still delay updates. Tracking selection survives ordinary updates. Cancellation,
-an inactive browser lease (12 seconds), or session expiry stops future targeted
+can still delay updates. Tracking selection survives ordinary updates. Cancelling
+tracking, an inactive browser lease (12 seconds), or session expiry stops future targeted
 requests unless another active visitor still tracks the aircraft. A request already
 in flight cannot be recalled, but a tracking revision check rejects its late result.
 
@@ -1021,8 +1069,8 @@ ADSB.lol is the primary live aircraft-position provider. The existing ADSB.fi
 fallback maps the primary's `/v2/point`, `/v2/hex` and `/v2/callsign` paths to
 `/api/v3/lat/.../lon/.../dist/...`, `/api/v3/hex/...` and
 `/api/v3/callsign/...`. These mappings are tested with local fixtures, not newly
-verified against live APIs. Airplanes.live is not implemented. FlightAware,
-ADSBDB provides enrichment, not aircraft-position fallback.
+verified against live APIs. Airplanes.live is not implemented. FlightAware and
+ADSBDB provide enrichment, not aircraft-position fallback.
 
 Unavailable, forbidden, rate-limited, malformed, missing-target, conflicting or
 stale responses can trigger eligible fallback. A satisfactory response stops
