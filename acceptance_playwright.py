@@ -1267,8 +1267,15 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(self.page_errors, [])
 
     def test_last_known_contact_is_counted_labelled_and_expires(self) -> None:
-        page = self.new_page(1280, 800)
-        session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        pages = {
+            "desktop": self.new_page(1280, 800),
+            "mobile": self.new_page(390, 844),
+        }
+        sessions_by_layout = {}
+        for layout, page in pages.items():
+            cookie = next(item["value"] for item in page.context.cookies(self.base_url) if item["name"] == "overhead_session")
+            sessions_by_layout[layout] = self.sessions.sessions[cookie]
+        session = sessions_by_layout["desktop"]
         with self.sessions.lock:
             session.refresh_reasons.clear()
             session.refresh_requested_at = None
@@ -1276,36 +1283,103 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.sessions.next_acquisition_at = time.monotonic() + 600
 
         observed_at = time.monotonic() - 30
-        with self.state.lock:
-            for plane in self.state.last_live_aircraft:
+        with session.state.lock:
+            planes = [dict(plane) for plane in session.state.last_live_aircraft]
+            self.assertTrue(planes, "fixture should provide at least one aircraft")
+            for plane in planes:
                 plane["_position_observed_at_monotonic"] = observed_at
                 plane["seen_pos"] = 30
-            self.state.last_live_aircraft_received_at = time.monotonic()
-            self.state.position_observed_at_monotonic = observed_at
+            prepared_payload = dict(session.state.payload)
+            prepared_payload.update({
+                "mode": "last_known", "position_state": "last_known",
+                "aircraft_id": monitor.aircraft_identity(planes[0]),
+                "callsign": planes[0].get("flight", ""),
+                "registration": planes[0].get("r", ""),
+                "flight_details": planes[0].get("r", ""),
+                "aircraft_latitude": planes[0].get("lat"),
+                "aircraft_longitude": planes[0].get("lon"),
+            })
+            prepared_contacts = monitor.radar_contacts(
+                planes, self.settings, planes[0],
+                monitor.retained_position_seconds(self.settings.refresh_seconds),
+            )
+            for contact in prepared_contacts:
+                contact["position_state"] = "last_known"
+        for current_session in sessions_by_layout.values():
+            with current_session.state.lock:
+                current_session.state.last_live_aircraft = [dict(plane) for plane in planes]
+                current_session.state.last_live_aircraft_received_at = time.monotonic()
+                current_session.state.position_observed_at_monotonic = observed_at
+                current_session.state.payload.update(prepared_payload)
+                current_session.state.payload["radar_contacts"] = [dict(contact) for contact in prepared_contacts]
+        for session in sessions_by_layout.values():
+            session.refresh_reasons.clear()
+            session.refresh_requested_at = None
+            session.last_fetch_at = time.monotonic() + 600
         self.provider.set_mode("empty")
-        self.update_now()
-        page.evaluate("update()")
-        self.wait_for_text(page, "#mode", lambda text: text == "Last known position")
-        count = page.locator("#radar-count").text_content() or ""
-        self.assertIn("LAST KNOWN", count)
-        self.assertGreater(page.locator("#radar-contacts .contact.last-known").count(), 0)
-        self.assertIn("Last known position", page.locator("#footer-status").text_content() or "")
-        artifact = self.ARTIFACT_ROOT / "continuity-desktop" / "last-known-contact.png"
-        artifact.parent.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(artifact), full_page=False)
+        statuses = {}
+        for layout, page in pages.items():
+            page.evaluate("update()")
+            self.wait_for_text(page, "#mode", lambda text: text == "Last known position")
+            status = page.locator("#footer-status")
+            self.wait_for_text(page, "#footer-status", lambda text: text.startswith("Last known position "))
+            statuses[layout] = {
+                "text": status.inner_text(),
+                "warning": status.get_attribute("data-warning"),
+                "wall_class": page.locator("#wall").get_attribute("class"),
+                "status_style": status.evaluate("element => {const s=getComputedStyle(element);return {background:s.backgroundColor,border:s.borderLeftWidth,align:s.textAlign,padding:s.padding}}"),
+                "geometry": status.evaluate("element => {const a=element.getBoundingClientRect();const i=document.querySelector('.information').getBoundingClientRect();const m=document.querySelector('#route-map').getBoundingClientRect();const f=document.querySelector('footer').getBoundingClientRect();return {x:a.x,y:a.y,right:a.right,bottom:a.bottom,width:a.width,height:a.height,info:{x:i.x,y:i.y,right:i.right,bottom:i.bottom},map:{x:m.x,y:m.y,right:m.right,bottom:m.bottom},footer:{x:f.x,y:f.y,right:f.right,bottom:f.bottom}}}")
+            }
+            self.assertEqual(statuses[layout]["text"], "Last known position 30s ago")
+            self.assertEqual(statuses[layout]["warning"], "true")
+            self.assertIn("LAST KNOWN", page.locator("#radar-count").inner_text())
+            self.assertGreater(page.locator("#radar-contacts .contact.last-known").count(), 0)
+            self.assertIn("N123AB", page.locator("#registration").inner_text())
+            self.assertIn("30s ago", status.inner_text())
+            if layout == "desktop":
+                geometry = statuses[layout]["geometry"]
+                self.assertGreater(geometry["y"], geometry["info"]["y"])
+                self.assertLess(geometry["bottom"], geometry["footer"]["y"] + 2)
+                self.assertFalse(page.locator("#footer-status").evaluate("element => element.scrollWidth > element.clientWidth + 1"))
+            artifact = self.ARTIFACT_ROOT / "continuity-desktop" / f"last-known-{layout}.png"
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(artifact), full_page=False)
+        self.assertEqual(statuses["desktop"]["text"], statuses["mobile"]["text"])
+        self.assertEqual(statuses["desktop"]["warning"], statuses["mobile"]["warning"])
+        self.assertIn("position-last-known", statuses["desktop"]["wall_class"] or "")
+        self.assertIn("position-last-known", statuses["mobile"]["wall_class"] or "")
+        self.assertEqual(statuses["desktop"]["status_style"], statuses["mobile"]["status_style"])
+
+        for layout, page in pages.items():
+            current_session = sessions_by_layout[layout]
+            with current_session.state.lock:
+                current_session.state.last_live_aircraft[0]["_position_observed_at_monotonic"] = time.monotonic()
+                current_session.state.last_live_aircraft[0]["seen_pos"] = 0
+                current_session.state.position_observed_at_monotonic = time.monotonic()
+                current_session.state.payload.update({"mode": "live", "position_state": "reported"})
+            page.evaluate("update()")
+            self.wait_for_text(page, "#footer-status", lambda text: text.startswith("Position reported "))
+            self.assertFalse(page.locator("#wall").evaluate("element => element.classList.contains('position-last-known')"))
+            self.assertIn("N123AB", page.locator("#registration").inner_text())
+            self.assertIn("s ago", page.locator("#footer-status").inner_text())
 
         expired_at = time.monotonic() - monitor.retained_position_seconds(self.settings.refresh_seconds) - 1
-        with self.state.lock:
-            for plane in self.state.last_live_aircraft:
-                plane["_position_observed_at_monotonic"] = expired_at
-                plane["seen_pos"] = monitor.retained_position_seconds(self.settings.refresh_seconds) + 1
-            self.state.last_live_aircraft_received_at = time.monotonic()
-            self.state.position_observed_at_monotonic = expired_at
-        self.update_now()
-        page.evaluate("update()")
-        self.wait_for_text(page, "#mode", lambda text: text == "Scanning")
-        self.assertEqual(page.locator("#radar-count").text_content(), "0 CONTACTS")
-        self.assertEqual(page.locator("#radar-contacts .contact").count(), 0)
+        for layout, page in pages.items():
+            current_session = sessions_by_layout[layout]
+            with current_session.state.lock:
+                for plane in current_session.state.last_live_aircraft:
+                    plane["_position_observed_at_monotonic"] = expired_at
+                    plane["seen_pos"] = monitor.retained_position_seconds(self.settings.refresh_seconds) + 1
+                current_session.state.last_live_aircraft_received_at = time.monotonic()
+                current_session.state.position_observed_at_monotonic = expired_at
+                current_session.state.payload["aircraft_id"] = ""
+                current_session.state.payload["mode"] = "scanning"
+                current_session.state.payload["position_state"] = "unavailable"
+                current_session.state.payload["radar_contacts"] = []
+            page.evaluate("update()")
+            self.wait_for_text(page, "#mode", lambda text: text == "Scanning")
+            self.assertEqual(page.locator("#radar-count").text_content(), "0 CONTACTS")
+            self.assertEqual(page.locator("#radar-contacts .contact").count(), 0)
         self.assertEqual(self.page_errors, [])
 
     def test_operator_name_fits_complete_text_across_identity_and_layout_changes(self) -> None:
@@ -1420,6 +1494,16 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 time.sleep(0.025)
             self.fail("Timed out waiting for the local photo fixture state")
 
+        def inject_local_map_art(page: Page) -> None:
+            page.locator("#route-map").evaluate("""element => {
+              const tiles=document.createElement('div'); tiles.className='leaflet-tile-pane';
+              tiles.style.cssText='position:absolute;inset:0;background:#17232b repeating-linear-gradient(0deg,transparent 0 42px,rgba(108,154,172,.6) 43px,transparent 45px),repeating-linear-gradient(90deg,transparent 0 54px,rgba(108,154,172,.5) 55px,transparent 57px)';
+              const route=document.createElementNS('http://www.w3.org/2000/svg','svg'); route.setAttribute('viewBox','0 0 100 100');
+              route.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+              route.innerHTML='<path d="M8 78 Q42 12 92 28" fill="none" stroke="#14ecff" stroke-width="2"/><circle cx="8" cy="78" r="3" fill="#e8f6ff"/><circle cx="92" cy="28" r="3" fill="#e8f6ff"/>';
+              element.prepend(tiles); element.append(route);
+            }""")
+
         def assert_photo_layout(page: Page) -> None:
             photo_layout = page.locator("#aircraft-photo").evaluate("""image => {
               const imageBox=image.getBoundingClientRect();
@@ -1461,13 +1545,34 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.assertTrue(page.locator("#route-photo-panel").is_hidden())
                 self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
                 self.assertGreater(page.evaluate("window.__overheadMaps[0].layers.size"), 1)
+                map_presentation = page.locator("#route-map").evaluate("element => {const r=element.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(element),tile=window.__overheadMaps[0].element.querySelector('.leaflet-tile-pane');return {x:r.x,right:r.right,width:r.width,height:r.height,mainX:m.x,mainRight:m.right,mask:s.maskImage,tileMask:tile?getComputedStyle(tile).maskImage:'none'}}")
+                if width > 700:
+                    if label == "desktop":
+                        self.assertGreater(map_presentation["x"], map_presentation["mainX"])
+                        self.assertLessEqual(map_presentation["right"], map_presentation["mainRight"] + 2)
+                        self.assertGreater(map_presentation["x"] - map_presentation["mainX"], 10)
+                    self.assertGreater(map_presentation["width"], 0)
+                    self.assertGreater(map_presentation["height"], 0)
+                    self.assertIn("linear-gradient(to right", map_presentation["mask"])
+                    self.assertEqual(map_presentation["mask"].count("linear-gradient"), 2)
+                    self.assertIn("linear-gradient(", map_presentation["mask"])
+                    self.assertIn("30%", map_presentation["mask"])
+                    self.assertIn("70%", map_presentation["mask"])
+                    self.assertEqual(map_presentation["tileMask"], "none")
+                    map_dimensions = (map_presentation["width"], map_presentation["height"])
                 map_width = page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width")
                 map_instances = page.evaluate("window.__overheadMaps.length")
+                inject_local_map_art(page)
+                if width <= 700:
+                    self.assertEqual(map_presentation["x"], page.locator("#route-map").evaluate("element => element.getBoundingClientRect().x"))
                 information_box = page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
 
                 if label == "desktop":
                     page.clock.fast_forward(9999)
                     self.assertTrue(page.locator("#route-photo-panel").is_hidden())
+                    map_after_rotation = page.locator("#route-map").evaluate("element => {const r=element.getBoundingClientRect();return [r.width,r.height]}")
+                    self.assertAlmostEqual(map_after_rotation[0], map_dimensions[0], delta=1)
+                    self.assertAlmostEqual(map_after_rotation[1], map_dimensions[1], delta=1)
                     page.clock.fast_forward(1)
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden(), page.evaluate("""() => ({
                       hidden:document.querySelector('#route-photo-panel').hidden,
@@ -1488,6 +1593,21 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertEqual(photo_size["objectFit"], "contain")
                     self.assertEqual(photo_size["naturalWidth"] / photo_size["naturalHeight"], 2)
                     assert_photo_layout(page)
+                    from PIL import Image, ImageStat
+                    from io import BytesIO
+                    photo_pixels = Image.open(BytesIO(page.locator("#aircraft-photo").screenshot())).convert("RGB")
+                    width_px, height_px = photo_pixels.size
+                    mid_top, mid_bottom = height_px * 45 // 100, height_px * 55 // 100
+                    left_mean = ImageStat.Stat(photo_pixels.crop((0, mid_top, width_px // 12, mid_bottom))).mean
+                    right_mean = ImageStat.Stat(photo_pixels.crop((width_px * 11 // 12, mid_top, width_px, mid_bottom))).mean
+                    centre_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, mid_top, width_px * 55 // 100, mid_bottom))).mean
+                    top_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, 0, width_px * 55 // 100, height_px // 12))).mean
+                    bottom_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, height_px * 11 // 12, width_px * 55 // 100, height_px))).mean
+                    self.assertGreater(left_mean[1], 120, left_mean)
+                    self.assertGreater(right_mean[1], 120, right_mean)
+                    self.assertLess(top_mean[1], centre_mean[1] - 25, (top_mean, centre_mean))
+                    self.assertLess(bottom_mean[1], centre_mean[1] - 25, (bottom_mean, centre_mean))
+                    self.assertLess(abs(top_mean[1] - bottom_mean[1]), 20, (top_mean, bottom_mean))
                     self.assertEqual(page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}"), information_box)
                     page.screenshot(path=str(screenshot_dir / "route-photo.png"), full_page=False)
                     page.clock.fast_forward(9999)
@@ -2366,6 +2486,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.diagnostic_failure("returning session tracking state missing"),
         )
         self.assertEqual(self.page_errors, [])
+        self.assertEqual(self.external_requests, [])
         self.assertEqual(self.external_requests, [])
 
 

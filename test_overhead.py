@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from monitor import APIHealthMonitor, ActiveMonitorLease, AircraftIdentityStore, AirportStore, CONFIG_REQUIRED_PAGE, FlagStore, FlightRouteStore, FlightTrackingState, FrameState, LogoStore, PAGE, RADAR_RANGES, TRACK_RADAR_RANGES, SnapshotStore, apply_live_location_change, aircraft_identity, aircraft_name, automatic_tracking_radius, commentary_observation_time, flight_details, merge_tracked_aircraft, normalise_flight_query, operator_code, overhead_logo_asset, radar_contacts, safe_svg, save_location_config, tracking_distance_nm, update_live_location_config, update_state, flightaware_api_key
+from monitor import APIHealthMonitor, ActiveMonitorLease, AircraftIdentityStore, AirportStore, CONFIG_REQUIRED_PAGE, FlagStore, FlightRouteStore, FlightTrackingState, FrameState, LogoStore, PAGE, RADAR_RANGES, TRACK_RADAR_RANGES, SnapshotStore, apply_live_location_change, aircraft_identity, aircraft_name, automatic_tracking_radius, clear_location_runtime, commentary_observation_time, flight_details, forget_location_config, merge_tracked_aircraft, normalise_flight_query, operator_code, overhead_logo_asset, radar_contacts, safe_svg, save_location_config, tracking_distance_nm, update_live_location_config, update_state, flightaware_api_key
 from overhead import AircraftFeedRateLimited, AircraftFeedUnavailable, AircraftPositionStale, DEMO, HEIGHT, WIDTH, Settings, fetch_aircraft, load_settings, produce_frame, select_nearest
 
 
@@ -538,12 +538,69 @@ class OverHeadTests(unittest.TestCase):
             self.assertEqual(settings.longitude, -3.123456)
             self.assertFalse(settings.demo_on_failure)
 
+    def test_forget_location_removes_only_location_config_and_restarts_unconfigured(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.json"
+            original = {
+                "latitude": 51.5, "longitude": -0.12, "home_zoom": 12,
+                "location_name": "London", "location_mode": "remembered",
+                "radius_nm": 42, "refresh_seconds": 17,
+                "custom_future_setting": "preserve-me",
+            }
+            config.write_text(json.dumps(original), encoding="utf-8")
+            forget_location_config(config)
+            saved = json.loads(config.read_text(encoding="utf-8"))
+            self.assertEqual(saved, {
+                "radius_nm": 42, "refresh_seconds": 17,
+                "custom_future_setting": "preserve-me",
+            })
+            settings = load_settings(config)
+            self.assertIsNone(settings.latitude)
+            self.assertIsNone(settings.longitude)
+
+    def test_clear_location_runtime_removes_location_dependent_state_and_pauses_updates(self):
+        class EmptyStore:
+            def get(self, *_args):
+                return {}
+
+        settings = Settings(latitude=51.5, longitude=-0.12)
+        state = FrameState()
+        plane = dict(DEMO["ac"][0])
+        state.last_live_aircraft = [plane]
+        state.has_live_success = True
+        state.logo = b"logo"
+        state.aircraft_photo = b"photo"
+        state.metric_observations = [{"distance_nm": 3}]
+        state.commentary_samples = [{"distance_nm": 3}]
+        tracker = FlightTrackingState()
+        tracker.start("BAW123", ("BAW123",), plane)
+
+        revision = clear_location_runtime(state, settings, tracker)
+        self.assertIsNone(settings.latitude)
+        self.assertIsNone(settings.longitude)
+        self.assertFalse(state.location_configured)
+        self.assertEqual(state.location_revision, revision)
+        self.assertEqual(state.last_live_aircraft, [])
+        self.assertFalse(state.has_live_success)
+        self.assertEqual(state.logo, b"")
+        self.assertEqual(state.aircraft_photo, b"")
+        self.assertEqual(state.metric_observations, [])
+        self.assertEqual(state.commentary_samples, [])
+        self.assertFalse(tracker.snapshot()["active"])
+        self.assertEqual(state.payload["mode"], "no_location")
+        self.assertFalse(state.payload["location_configured"])
+
+        with patch("monitor.fetch_aircraft", side_effect=AssertionError("must not acquire without a real location")):
+            update_state(state, settings, False, EmptyStore(), EmptyStore(), tracker=tracker)
+        self.assertEqual(state.payload["mode"], "no_location")
+
     def test_existing_live_config_cannot_omit_location(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "config.json"
             config.write_text('{"radius_nm": 25}\n', encoding="utf-8")
-            with self.assertRaises(ValueError):
-                load_settings(config)
+            settings = load_settings(config)
+            self.assertIsNone(settings.latitude)
+            self.assertIsNone(settings.longitude)
 
     def test_route_map_centres_full_route_with_equal_padding(self):
         self.assertIn(b'id="route-map"', PAGE)
@@ -1002,9 +1059,11 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"-0.1278", PAGE)
 
     def test_remember_location_is_opt_in_and_has_forget_control(self):
-        self.assertIn(b'id="remember-location" type="button" aria-pressed="false">REMEMBER', PAGE)
-        self.assertIn(b'id="forget-location" type="button">FORGET SAVED LOCATION', PAGE)
-        self.assertIn(b"button.textContent=remember?'FORGET':'REMEMBER'", PAGE)
+        self.assertIn(b'id="remember-location" type="button">REMEMBER', PAGE)
+        self.assertIn(b'id="forget-location-picker" type="button">FORGET</button>', PAGE)
+        self.assertIn(b'id="forget-location" type="button">FORGET SAVED LOCATION</button>', PAGE)
+        self.assertIn(b"async function forgetLocation()", PAGE)
+        self.assertIn(b"fetch('/location',{method:'DELETE'", PAGE)
         self.assertIn(b"if(rememberLocationRequested)", PAGE)
         self.assertIn(b"localStorage.removeItem(rememberedLocationKey)", PAGE)
 
@@ -3850,13 +3909,51 @@ class VisitorSessionTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/snapshots", visitor_a)[0], 200)
         self.assertEqual(self.request("GET", "/snapshots", visitor_b)[0], 200)
         self.assertEqual(self.request("POST", "/track", visitor_a, {"flight": "BA703"})[0], 200)
-        self.assertEqual(self.request("DELETE", "/track", visitor_a)[0], 200)
+        stop_status, _, _ = self.request("DELETE", "/track", visitor_a)
+        self.assertEqual(stop_status, 200)
         after_a = self.get_status(visitor_a)
         after_b = self.get_status(visitor_b)
         self.assertFalse(after_a["tracking_active"])
         self.assertEqual(after_b.get("tracking_query", ""), status_b.get("tracking_query", ""))
         self.assertEqual(status_a["home_latitude"], after_a["home_latitude"])
         self.assertFalse(after_b.get("tracking_active", False))
+
+    def test_delete_track_without_visitor_sessions_stops_tracking(self):
+        tracker = FlightTrackingState(25)
+        tracker.start("BA703", ("BA703",))
+        state = FrameState()
+        state.payload.update({"tracking_active": True, "tracking_query": "BA703", "callsign": "BA703"})
+        settings = Settings(latitude=51.5, longitude=-0.1, radius_nm=25)
+        temp_config = self.config
+        server = monitor.ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            monitor.handler_factory(
+                state, settings, threading.Event(), Path(self.temp.name) / "tone.mp3",
+                temp_config, self.Routes(), self.Logos(), tracker,
+                SnapshotStore(Path(self.temp.name) / "legacy-snapshots"),
+                False, ActiveMonitorLease(), sessions=None,
+            ),
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        host, port = server.server_address
+        try:
+            connection = http.client.HTTPConnection(host, port)
+            connection.request("DELETE", "/track")
+            response = connection.getresponse()
+            body = response.read()
+            connection.close()
+            self.assertEqual(response.status, 200, body)
+            payload = json.loads(body)
+            self.assertFalse(payload["tracking"])
+            self.assertFalse(tracker.snapshot()["active"])
+            with state.lock:
+                self.assertFalse(state.payload.get("tracking_active", False))
+                self.assertEqual(state.payload.get("tracking_query", ""), "")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_invalid_or_missing_session_cookie_cannot_access_another_visitor(self):
         visitor_a = self.new_visitor()

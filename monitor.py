@@ -2748,12 +2748,10 @@ PAGE = b"""<!doctype html>
     .route-brand-name { display:none; max-width:92%; overflow:hidden; text-overflow:clip; white-space:nowrap; color:var(--muted); font-size:clamp(34px,3.4vw,58px); font-weight:750; letter-spacing:.015em; line-height:1; text-align:center; }
     .route-brand-name.measuring { visibility:hidden; }
     .route-brand-logo { display:none; width:100%; height:100%; object-fit:contain; transform-origin:center; filter:brightness(1.35) saturate(1.22) contrast(1.06) drop-shadow(0 0 14px rgba(108,154,172,.20)); }
-    .route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(480px,34vw,650px); height:clamp(250px,30vh,340px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
+    .route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px); left:auto; right:clamp(-108px,calc(4vw - 86px),0px); transform:none; width:clamp(480px,34vw,650px); height:clamp(250px,30vh,340px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
     .route-map.visible { display:block; }
     #route-map::before { content:""; position:absolute; inset:0; z-index:250; pointer-events:none; border-radius:inherit; background:radial-gradient(ellipse at center,rgba(232,246,255,.20) 0%,rgba(108,154,172,.12) 30%,rgba(108,154,172,.045) 54%,rgba(108,154,172,0) 74%); mix-blend-mode:screen; }
-        #route-map::after { content:""; position:absolute; inset:-1px; z-index:500; pointer-events:none; border-radius:inherit; background:
-            linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%,rgba(0,2,7,.78) 10%,rgba(0,2,7,.46) 19%,rgba(0,2,7,.18) 31%,rgba(0,2,7,0) 46%,rgba(2,5,10,0) 72%,rgba(2,5,10,.16) 83%,rgba(2,5,10,.48) 92%,rgba(2,5,10,.82) 98%,#02050a 100%),
-            linear-gradient(to bottom,#02050a 0%,rgba(2,5,10,.88) 2%,rgba(2,5,10,.62) 8%,rgba(2,5,10,.30) 16%,rgba(2,5,10,.10) 25%,rgba(2,5,10,0) 37%,rgba(2,5,10,0) 63%,rgba(2,5,10,.10) 75%,rgba(2,5,10,.30) 84%,rgba(2,5,10,.62) 92%,rgba(2,5,10,.88) 98%,#02050a 100%); }
+        #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
     .route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none; cursor:default; }
 
     #route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); }
@@ -2763,7 +2761,7 @@ PAGE = b"""<!doctype html>
     .route-map.photo-active > :not(.route-photo-panel),.route-map.photo-active::before,.route-map.photo-active::after { visibility:hidden; }
     .route-photo-panel { position:absolute; inset:0; z-index:900; overflow:hidden; background:#05080d; pointer-events:none; }
     .route-photo-panel[hidden] { display:none; }
-    .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); mask-composite:intersect; }
+    .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.02) 4%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.42) 23%,rgba(0,0,0,.78) 34%,#000 43%,#000 57%,rgba(0,0,0,.78) 66%,rgba(0,0,0,.42) 77%,rgba(0,0,0,.12) 88%,rgba(0,0,0,.02) 96%,transparent 100%); mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.02) 4%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.42) 23%,rgba(0,0,0,.78) 34%,#000 43%,#000 57%,rgba(0,0,0,.78) 66%,rgba(0,0,0,.42) 77%,rgba(0,0,0,.12) 88%,rgba(0,0,0,.02) 96%,transparent 100%); }
     @media (min-width:769px) { .route-photo-panel img { object-position:min(calc(50% + 80px),100%) center; } }
     .aircraft-photo-credit { position:absolute; right:8px; bottom:8px; z-index:2; padding:.36em .55em; border-radius:5px; background:rgba(2,5,10,.62); color:rgba(232,246,255,.90); font:700 clamp(6px,.48vw,8px)/1.1 "Segoe UI",sans-serif; letter-spacing:.07em; }
     .route-direction-flow { pointer-events:none; animation:route-flow 10s linear infinite; filter:drop-shadow(0 0 4px rgba(232,246,255,.95)) drop-shadow(0 0 8px rgba(20,236,255,.7)); }
@@ -2931,12 +2929,12 @@ PAGE = b"""<!doctype html>
     .wall.radar-open .metric-value { font-size:clamp(26px,2.75vw,52px); }
     .wall.radar-open .callsign { font-size:clamp(64px,7.2vw,138px); }
     .wall.radar-open .route-visual { width:clamp(530px,29.7vw,575px); }
-    .wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+    .wall.radar-open .route-map,.wall.settings-open .route-map { right:clamp(-108px,calc(4vw - 86px),0px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
     .wall.settings-open .metric-value { font-size:clamp(26px,2.75vw,52px); }
     .wall.settings-open .callsign { font-size:clamp(64px,7.2vw,138px); }
     .wall:not(.radar-open) .route-visual { width:clamp(650px,40vw,760px); }
-    .wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
-    .wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
+    .wall.radar-open .route-map { right:clamp(-108px,calc(4vw - 86px),0px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+    .wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-108px,calc(4vw - 86px),0px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
     .zoom-button svg { width:1em; height:1em; display:block; overflow:visible; }
@@ -2970,6 +2968,10 @@ PAGE = b"""<!doctype html>
     .footer-attribution { color:inherit; text-decoration:none; white-space:nowrap; }
     .footer-attribution:hover { color:var(--muted); }
     #footer-status { position:relative; z-index:5; grid-column:1; grid-row:2; justify-self:stretch; align-self:start; min-width:0; max-width:100%; min-height:1.4em; padding-top:clamp(8px,1vw,14px); overflow:hidden; color:#52717e; font:600 clamp(8px,.65vw,11px)/1.2 "Segoe UI",sans-serif; letter-spacing:.04em; text-align:right; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
+    .wall.position-last-known #footer-status { justify-self:start; width:max-content; max-width:100%; min-height:0; padding:7px 9px; border-left:2px solid var(--muted); background:#0b1820; color:#b8cdd7; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+        @media (min-width:951px) {
+            .wall.radar-open.position-last-known .content #footer-status,.wall.settings-open.position-last-known .content #footer-status { grid-column:1; }
+        }
     .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:2; grid-row:2; }
     @media (max-width:1150px) { .wall.radar-open,.wall.settings-open { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .metrics,.wall.settings-open .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
         @media (min-width:701px) and (max-width:950px) {
@@ -3388,7 +3390,7 @@ PAGE = b"""<!doctype html>
             <div class="location-picker-main"><div id="location-map" aria-label="Map for selecting the Over-Head home location"></div><div class="location-picker-controls">
         <div class="location-details"><label class="location-coordinate"><span>LATITUDE</span><input id="location-latitude" type="number" min="-90" max="90" step="any" inputmode="decimal" aria-label="Home latitude" placeholder="-90 to 90"></label><label class="location-coordinate"><span>LONGITUDE</span><input id="location-longitude" type="number" min="-180" max="180" step="any" inputmode="decimal" aria-label="Home longitude" placeholder="-180 to 180"></label></div>
         <div class="location-status" id="location-status">Confirm the suggested location, choose the map, or use your device location.</div>
-                <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action location-remember" id="remember-location" type="button" aria-pressed="false">REMEMBER</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
+                <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action location-remember" id="remember-location" type="button">REMEMBER</button><button class="setting-action" id="forget-location-picker" type="button">FORGET</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
       </div></div>
     </div>
   </div>
@@ -3547,6 +3549,9 @@ PAGE = b"""<!doctype html>
                 if(remembered)localStorage.setItem(locationModeKey,'remembered');
                 else localStorage.setItem(locationModeKey,pendingLocationMode);
             }catch(_){}
+        }
+        function setForgetButtonsEnabled(enabled){
+            for(const id of ['forget-location-picker','forget-location'])byId(id).disabled=!enabled;
         }
         function rememberLocationDenied(denied){
             try{ if(denied)localStorage.setItem(locationDeniedKey,'1'); else localStorage.removeItem(locationDeniedKey); }catch(_){}
@@ -4179,15 +4184,65 @@ PAGE = b"""<!doctype html>
           locationMap.setView(point,zoom,{animate:false});
         }
       }
+        }
+    function randomAtlanticLocation(){
+        const latitude=-5+Math.random()*50;
+        const longitude=-45+Math.random()*25;
+        return {latitude,longitude};
     }
-    function initialiseLocationMap(latitude,longitude){
+    function clearLocationPresentation(){
+        locationRequestRevision++;
+        locationLookupInFlight=false;
+        pendingLocationMode='manual';
+        rememberLocationRequested=false;
+        currentHomeLatitude=null;
+        currentHomeLongitude=null;
+        currentLocationRevision++;
+        pageLocationConfirmed=false;
+        lastDisplayStatus=null;
+        trackedAircraftId='';
+        if(locationMarker){locationMarker.remove();locationMarker=null;}
+        if(locationAccuracyCircle){locationAccuracyCircle.remove();locationAccuracyCircle=null;}
+        byId('location-latitude').value='';
+        byId('location-longitude').value='';
+        byId('settings-location-value').textContent='NO LOCATION REMEMBERED';
+        setRememberLocationButton(false);
+        setForgetButtonsEnabled(false);
+        hideLocationActivation();
+        const random=randomAtlanticLocation();
+        if(locationMap){
+            locationMap.setView([random.latitude,random.longitude],3,{animate:true,duration:1.2});
+        }
+        locationStatus('No Location Remembered. Choose and confirm a location to resume location-based features.');
+    }
+    async function forgetLocation(){
+        const buttons=['forget-location-picker','forget-location'];
+        for(const id of buttons)byId(id).disabled=true;
+        locationRequestRevision++;
+        locationLookupInFlight=false;
+        pendingLocationMode='manual';
+        forgetRememberedLocation();
+        try{
+            const response=await fetch('/location',{method:'DELETE',cache:'no-store'});
+            const data=await response.json();
+            if(!response.ok)throw new Error(data.error||'Could not forget the saved location');
+            clearLocationPresentation();
+            await update();
+            clearLocationPresentation();
+            showSnapshotToast('No location remembered');
+        }catch(error){
+            setForgetButtonsEnabled(true);
+            locationStatus(error.message||'Could not forget the saved location',true);
+        }
+    }
+    function initialiseLocationMap(latitude,longitude,zoom=12){
       const lat=Number.isFinite(Number(latitude))?Number(latitude):0;
       const lon=Number.isFinite(Number(longitude))?Number(longitude):0;
       if(locationMap){
-        locationMap.setView([lat,lon],12,{animate:false});
+                locationMap.setView([lat,lon],zoom,{animate:false});
         return;
       }
-      locationMap=L.map('location-map',{zoomControl:true,attributionControl:true,minZoom:2,maxZoom:19}).setView([lat,lon],12);
+            locationMap=L.map('location-map',{zoomControl:true,attributionControl:true,minZoom:2,maxZoom:19}).setView([lat,lon],zoom);
       const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
       tiles.on('tileerror',()=>locationStatus('Map tiles could not be loaded. Your selected coordinates can still be saved.',true));
       tiles.addTo(locationMap);
@@ -4209,9 +4264,16 @@ PAGE = b"""<!doctype html>
     setRememberLocationButton(rememberLocationRequested);
             if(revision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
     if(!Number.isFinite(lat)||!Number.isFinite(lon)){
-        closeLocationSelector();
-        return;
+                const random=randomAtlanticLocation();
+                byId('location-latitude').value='';
+                byId('location-longitude').value='';
+                initialiseLocationMap(random.latitude,random.longitude,2);
+                requestAnimationFrame(()=>{if(revision===locationDialogRevision&&locationMap)locationMap.invalidateSize(false);});
+                setForgetButtonsEnabled(false);
+                locationStatus('No Location Remembered. Choose and confirm a location to resume location-based features.');
+                return;
       }
+            setForgetButtonsEnabled(true);
       initialiseLocationMap(lat,lon);
       requestAnimationFrame(()=>{
                 if(revision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
@@ -4749,7 +4811,7 @@ PAGE = b"""<!doctype html>
         updateBrowserTitle(d);
         byId('wall').classList.remove('loading');
         const mode=String(d.mode||'live').toLowerCase(); byId('live').className='live '+mode; byId('mode').textContent=({rate_limited:'Rate Limited',provider_unavailable:'Provider unavailable',reconnecting:'Reconnecting',starting:'Starting',scanning:'Scanning',queued:'Waiting for aircraft data',last_known:'Last known position',position_unavailable:'Position unavailable',cached:'Cached observations',live:'Live',demo:'Demo',error:'Error'})[mode]||mode.replace(/_/g,' ');
-        const hasAircraft=Boolean(d.aircraft_id); byId('wall').classList.toggle('no-aircraft',!hasAircraft); byId('wall').classList.toggle('aircraft-active',hasAircraft); if(!hasAircraft)byId('wall').classList.remove('brand-pulse'); renderHeading(d,hasAircraft); const camera=byId('camera-toggle'); if(camera)camera.disabled=!hasAircraft; if(snapshotId){
+        const hasAircraft=Boolean(d.aircraft_id); byId('wall').classList.toggle('no-aircraft',!hasAircraft); byId('wall').classList.toggle('aircraft-active',hasAircraft); byId('wall').classList.toggle('position-last-known',hasAircraft&&d.position_state==='last_known'); if(!hasAircraft)byId('wall').classList.remove('brand-pulse'); renderHeading(d,hasAircraft); const camera=byId('camera-toggle'); if(camera)camera.disabled=!hasAircraft; if(snapshotId){
           if(typeof d.snapshot_sound_enabled==='boolean'){ soundEnabled=d.snapshot_sound_enabled; audioBlocked=false; updateSoundButton(); }
           if(typeof d.snapshot_commentary_enabled==='boolean')commentaryEnabled=d.snapshot_commentary_enabled;
           if(validSpeedUnits.has(String(d.snapshot_speed_unit||'')))speedUnit=String(d.snapshot_speed_unit);
@@ -4851,11 +4913,8 @@ PAGE = b"""<!doctype html>
     byId('radar-track-form').addEventListener('submit',submitFlightTracking);
     byId('zoom-in').addEventListener('click',()=>changeRadarRange(-1)); byId('zoom-out').addEventListener('click',()=>changeRadarRange(1));
     byId('settings-location').addEventListener('click',openLocationSelector);
-        byId('forget-location').addEventListener('click',()=>{
-            forgetRememberedLocation();
-            byId('settings-location-value').textContent=Number.isFinite(currentHomeLatitude)&&Number.isFinite(currentHomeLongitude)?formatCoordinate(currentHomeLatitude)+', '+formatCoordinate(currentHomeLongitude):'SESSION ONLY';
-            showSnapshotToast('Saved location forgotten on this device');
-        });
+        byId('forget-location').addEventListener('click',forgetLocation);
+        byId('forget-location-picker').addEventListener('click',forgetLocation);
     byId('location-activate').addEventListener('click',()=>useDeviceLocation(true,true));
     byId('location-manual').addEventListener('click',()=>{ locationRequestRevision++; locationLookupInFlight=false; setLocationButtonBusy(false); setLocationMode('manual'); pendingLocationMode='manual'; hideLocationActivation(); setSettings(true); openLocationSelector(); });
     byId('location-latitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); });
@@ -5639,6 +5698,7 @@ class FrameState:
         self.route_retry_context: dict[str, Any] | None = None
         self.location_lock = threading.Lock()
         self.location_revision = 0
+        self.location_configured = True
         self.png = b""
         self.logo = b""
         self.logo_type = "image/svg+xml"
@@ -6189,6 +6249,14 @@ class SnapshotStore:
 
 def update_state(state: FrameState, settings, demo: bool, logos: LogoStore, identities: AircraftIdentityStore, routes: FlightRouteStore | None = None, flags: FlagStore | None = None, tracker: FlightTrackingState | None = None, health: APIHealthMonitor | None = None, places: NearbyPlaceStore | None = None, persist_frame: bool = True, cached_acquisition: dict[str, Any] | None = None, tracking_only: bool = False, cached_tracking_result: dict[str, Any] | None = None, perform_tracking_lookup: bool = True, automatic_tracking: tuple[str, tuple[str, ...]] | None = None, cached_automatic_tracking_result: dict[str, Any] | None = None, perform_automatic_tracking: bool = False) -> None:
     with state.lock:
+        if not getattr(state, "location_configured", True):
+            state.payload.update({
+                "mode": "no_location", "position_state": "unavailable",
+                "home_latitude": None, "home_longitude": None,
+                "location_configured": False, "radar_contacts": [],
+                "aircraft_id": "", "location_revision": state.location_revision,
+            })
+            return
         sample_settings = copy.copy(settings)
         location_revision = state.location_revision
         if cached_acquisition is not None and cached_acquisition.get("target_location_revision") != location_revision:
@@ -7304,12 +7372,14 @@ class VisitorSession:
         self.last_archive_touch_at = 0.0
         folder = hashlib.sha256(session_id.encode("ascii")).hexdigest()[:32]
         self.snapshots = SnapshotStore(snapshot_root / folder)
+        configured = defaults.latitude is not None and defaults.longitude is not None
+        self.state.location_configured = configured
         self.state.payload = {
-            "mode": "starting",
+            "mode": "starting" if configured else "no_location",
             "updated": "never",
             "total": 0,
-            "home_latitude": self.settings.latitude,
-            "home_longitude": self.settings.longitude,
+            "home_latitude": self.settings.latitude if configured else None,
+            "home_longitude": self.settings.longitude if configured else None,
             "radar_radius_nm": self.settings.radius_nm,
             "radar_contacts": [],
             "location_revision": 0,
@@ -7756,6 +7826,7 @@ class VisitorSessionStore:
                 session
                 for session in self.sessions.values()
                 if session.lease.active()
+                and getattr(session.state, "location_configured", True)
             ]
             normal_interval = max(NORMAL_ACQUISITION_INTERVAL_SECONDS, self.global_min_interval_seconds)
             deadlines = {item.session_id: {
@@ -7765,8 +7836,11 @@ class VisitorSessionStore:
             } for item in active}
             due = [
                 session for session in active
-                if bool(session.refresh_reasons - {"tracking"})
-                or current - session.last_fetch_at >= normal_interval
+                if getattr(session.state, "location_configured", True)
+                and (
+                    bool(session.refresh_reasons - {"tracking"})
+                    or current - session.last_fetch_at >= normal_interval
+                )
             ]
             tracking_due = [
                 session for session in active
@@ -8139,6 +8213,9 @@ def refresh_loop(state: FrameState, settings, demo: bool, logos: LogoStore, iden
             time.sleep(1.0)
             continue
         with state.lock:
+            if not getattr(state, "location_configured", True):
+                time.sleep(1.0)
+                continue
             location = (settings.latitude, settings.longitude)
             location_revision = state.location_revision
         lease_revision = lease.revision() if lease else last_lease_revision
@@ -8220,23 +8297,96 @@ def visitor_refresh_loop(
 
 
 def save_location_config(config_path: Path, latitude: Any, longitude: Any) -> tuple[float, float]:
-    """Validate and atomically save the first-run home location."""
+    """Validate and atomically save a home location without discarding other settings."""
     latitude_value, longitude_value = validate_location(latitude, longitude)
     settings = Settings(latitude=latitude_value, longitude=longitude_value, demo_on_failure=False)
-    payload = {
+    payload: dict[str, Any] = {}
+    if config_path.is_file():
+        try:
+            loaded = json.loads(config_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                payload.update(loaded)
+        except (OSError, json.JSONDecodeError):
+            pass
+    payload.update({
         "latitude": settings.latitude,
         "longitude": settings.longitude,
-        "radius_nm": settings.radius_nm,
-        "refresh_seconds": settings.refresh_seconds,
-        "output_rgb": settings.output_rgb,
-        "output_png": settings.output_png,
-        "demo_on_failure": False,
-    }
+        "radius_nm": payload.get("radius_nm", settings.radius_nm),
+        "refresh_seconds": payload.get("refresh_seconds", settings.refresh_seconds),
+        "output_rgb": payload.get("output_rgb", settings.output_rgb),
+        "output_png": payload.get("output_png", settings.output_png),
+        "demo_on_failure": payload.get("demo_on_failure", False),
+    })
     config_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = config_path.with_name(config_path.name + ".tmp")
     temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     temporary.replace(config_path)
     return latitude_value, longitude_value
+
+
+def forget_location_config(config_path: Path) -> None:
+    """Remove only the configured home coordinates, preserving every other setting."""
+    if not config_path.is_file():
+        return
+    payload = json.loads(config_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Location configuration must be a JSON object")
+    location_fields = re.compile(r"(?:^|_)(?:lat(?:itude)?|lon(?:gitude)?|zoom|name|location|home)(?:$|_)", re.IGNORECASE)
+    for key in tuple(payload):
+        if location_fields.search(str(key)):
+            payload.pop(key, None)
+    temporary = config_path.with_name(config_path.name + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(config_path)
+
+
+def clear_location_runtime(
+    state: FrameState, settings: Settings, tracker: FlightTrackingState | None = None,
+) -> int:
+    """Invalidate location-dependent state and publish an explicit unconfigured payload."""
+    with state.location_lock:
+        with state.lock:
+            settings.latitude = None
+            settings.longitude = None
+            state.location_revision += 1
+            state.location_configured = False
+            state.last_live_aircraft = []
+            state.last_live_aircraft_received_at = None
+            state.last_live_aircraft_query_radius_nm = None
+            state.has_live_success = False
+            state.live_fetch_failures = 0
+            state.last_acquisition_attempted_at = None
+            state.last_acquisition_succeeded_at = None
+            state.position_observed_at_monotonic = None
+            state.position_aircraft_id = ""
+            state.metric_history_aircraft_id = ""
+            state.metric_history = empty_metric_history()
+            state.metric_history_pending = None
+            state.metric_history_last_shift_at = None
+            state.metric_observation_aircraft_id = ""
+            state.metric_observations = []
+            state.metric_observation_key = None
+            state.commentary_aircraft_id = ""
+            state.commentary_samples = []
+            state.png = b""
+            state.logo = b""
+            state.aircraft_photo = b""
+            state.origin_flag = b""
+            state.destination_flag = b""
+            state.payload = {
+                "mode": "no_location",
+                "updated": "never",
+                "total": 0,
+                "position_state": "unavailable",
+                "home_latitude": None,
+                "home_longitude": None,
+                "radar_contacts": [],
+                "location_configured": False,
+                "location_revision": state.location_revision,
+            }
+            if tracker:
+                tracker.stop()
+            return state.location_revision
 
 
 def update_live_location_config(config_path: Path, settings: Settings, latitude: Any, longitude: Any) -> tuple[float, float]:
@@ -8317,6 +8467,7 @@ def apply_visitor_location_change(
         with state.lock:
             settings.latitude = latitude_value
             settings.longitude = longitude_value
+            state.location_configured = True
             state.location_revision += 1
             location_revision = state.location_revision
             state.last_live_aircraft = []
@@ -8348,6 +8499,7 @@ def apply_visitor_location_change(
                 "total": 0,
                 "home_latitude": latitude_value,
                 "home_longitude": longitude_value,
+                "location_configured": True,
                 "radar_radius_nm": settings.radius_nm,
                 "radar_contacts": [],
                 "location_revision": location_revision,
@@ -8894,7 +9046,7 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
                 return
 
             session = None
-            if sessions is not None and path in visitor_mutation_paths:
+            if sessions is not None and path in visitor_mutation_paths | {"/location"}:
                 if not self.same_origin_request():
                     self.send(HTTPStatus.FORBIDDEN, "application/json", b'{"error":"Cross-origin request rejected"}', cache=False)
                     return
@@ -9070,7 +9222,8 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
             request_url = urlsplit(self.path)
             path = request_url.path
             session = None
-            if sessions is not None and path in {"/snapshots", "/track"}:
+            state = settings = tracker = snapshots = lease = None
+            if sessions is not None and path in {"/snapshots", "/track", "/location"}:
                 if not self.same_origin_request():
                     self.send(HTTPStatus.FORBIDDEN, "application/json", b'{"error":"Cross-origin request rejected"}', cache=False)
                     return
@@ -9085,9 +9238,39 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
                 else:
                     self.send(HTTPStatus.NOT_FOUND, "application/json", b'{"error":"Snapshot not found"}', cache=False)
                 return
+            if request_url.path == "/location":
+                if demo:
+                    self.send(HTTPStatus.CONFLICT, "application/json", b'{"error":"Location cannot be changed in demo mode"}', cache=False)
+                    return
+                try:
+                    if session is None:
+                        forget_location_config(config_path)
+                        location_revision = clear_location_runtime(state, settings, tracker)
+                    else:
+                        location_revision = clear_location_runtime(state, settings, tracker)
+                        with sessions.lock:
+                            session.cached_acquisition = None
+                            session.cached_tracking_result = None
+                            session.cached_auto_tracking_result = None
+                            session.refresh_reasons.clear()
+                            session.refresh_requested_at = None
+                            session.auto_tracking_key = None
+                    self.send(HTTPStatus.OK, "application/json", json.dumps({
+                        "forgotten": True, "location_configured": False,
+                        "location_revision": location_revision,
+                    }).encode(), cache=False)
+                except (OSError, ValueError, json.JSONDecodeError) as exc:
+                    self.send(HTTPStatus.BAD_REQUEST, "application/json", json.dumps({
+                        "error": str(exc) or "Could not forget the saved location",
+                    }).encode(), cache=False)
+                return
             if request_url.path != "/track":
                 self.send(HTTPStatus.NOT_FOUND, "application/json", b'{"error":"Not found"}', cache=False)
                 return
+            if state is None:
+                state, settings, tracker, snapshots, lease, _ = self.visitor_context()
+                if state is None:
+                    return
             with state.lock:
                 aircraft_id_before_stop = str(state.payload.get("aircraft_id") or "")
             restored_radius = tracker.stop()

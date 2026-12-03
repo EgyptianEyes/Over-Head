@@ -393,11 +393,22 @@ def load_settings(path: Path, allow_missing: bool = False) -> Settings:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("Configuration must be a JSON object")
-    if not allow_missing and ("latitude" not in raw or "longitude" not in raw):
-        raise ValueError("Live configuration requires explicit latitude and longitude values")
+    has_location = "latitude" in raw and "longitude" in raw
+    if not allow_missing and not has_location:
+        return Settings(
+            latitude=None,
+            longitude=None,
+            radius_nm=raw.get("radius_nm", 25.0),
+            refresh_seconds=raw.get("refresh_seconds", NORMAL_ACQUISITION_INTERVAL_SECONDS),
+            output_rgb=raw.get("output_rgb", "output/frame.rgb"),
+            output_png=raw.get("output_png", "output/frame.png"),
+            demo_on_failure=raw.get("demo_on_failure", False),
+            query_radius_nm=raw.get("query_radius_nm"),
+        )
     allowed = Settings.__dataclass_fields__.keys()
     settings = Settings(**{k: raw[k] for k in allowed if k in raw})
-    settings.latitude, settings.longitude = validate_location(settings.latitude, settings.longitude)
+    if settings.latitude is not None and settings.longitude is not None:
+        settings.latitude, settings.longitude = validate_location(settings.latitude, settings.longitude)
     return settings
 
 
