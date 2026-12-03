@@ -1,5 +1,7 @@
 # Over-Head
 
+**Version 0.1.0** — the initial formal project version.
+
 A wall-mounted live aircraft display for a standard monitor. Over-Head retrieves
 live aircraft primarily from ADSB.lol, with ADSB.fi available as a fallback,
 and normally selects the nearest aircraft

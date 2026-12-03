@@ -59,7 +59,8 @@ COUNTRY_FLAG_URL = (
     "{ratio}/{code}.svg"
 )
 SQUARE_FLAG_COUNTRIES = frozenset({"CH", "VA"})
-USER_AGENT = "Over-Head/0.2 (+personal wall display)"
+APP_VERSION = "0.1.0"
+USER_AGENT = f"Over-Head/{APP_VERSION} (+personal wall display)"
 SECURITY_RESPONSE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -2646,6 +2647,7 @@ PAGE = b"""<!doctype html>
     :root { color-scheme: dark; --bg:#02050a; --line:#123846; --cyan:#14ecff; --white:#e8f6ff; --muted:#6c9aac; --amber:#ffb020; --green:#54d889; --red:#ff3e52; }
     * { box-sizing: border-box; }
     html,body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); }
+    html { scroll-behavior:smooth; scroll-padding-top:86px; }
     body { color:var(--white); font-family:"Segoe UI",Arial,sans-serif; cursor:default; -webkit-font-smoothing:antialiased; text-rendering:geometricPrecision; }
     html.cursor-hidden,html.cursor-hidden * { cursor:none !important; }
     .wall { position:relative; width:100vw; height:100vh; padding:clamp(18px,2.4vw,52px); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; gap:clamp(8px,1vw,14px); background:radial-gradient(circle at 76% 48%,rgba(20,236,255,.075),transparent 28%),linear-gradient(145deg,#06121a 0%,var(--bg) 52%); }
@@ -2754,7 +2756,7 @@ PAGE = b"""<!doctype html>
             linear-gradient(to bottom,#02050a 0%,rgba(2,5,10,.88) 2%,rgba(2,5,10,.62) 8%,rgba(2,5,10,.30) 16%,rgba(2,5,10,.10) 25%,rgba(2,5,10,0) 37%,rgba(2,5,10,0) 63%,rgba(2,5,10,.10) 75%,rgba(2,5,10,.30) 84%,rgba(2,5,10,.62) 92%,rgba(2,5,10,.88) 98%,#02050a 100%); }
     .route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none; cursor:default; }
 
-    #route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); mask-composite:intersect; }
+    #route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); }
     .route-map .leaflet-tooltip.route-label { padding:2px 5px; border:1px solid rgba(108,154,172,.5); border-radius:5px; background:rgba(2,5,10,.82); box-shadow:none; color:#e8f6ff; font:750 10px/1 "Segoe UI",sans-serif; letter-spacing:.06em; }
     .route-map .leaflet-tooltip.route-label::before { display:none; }
     .route-map.photo-active { background:#02050a; }
@@ -2762,7 +2764,7 @@ PAGE = b"""<!doctype html>
     .route-photo-panel { position:absolute; inset:0; z-index:900; overflow:hidden; background:#05080d; pointer-events:none; }
     .route-photo-panel[hidden] { display:none; }
     .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 8%,rgba(0,0,0,.42) 19%,#000 36%,#000 76%,rgba(0,0,0,.72) 89%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.12) 7%,rgba(0,0,0,.52) 18%,#000 34%,#000 70%,rgba(0,0,0,.52) 84%,rgba(0,0,0,.12) 94%,transparent 100%); mask-composite:intersect; }
-    @media (min-width:769px) { .route-photo-panel img { object-position:68% center; } }
+    @media (min-width:769px) { .route-photo-panel img { object-position:min(calc(50% + 80px),100%) center; } }
     .aircraft-photo-credit { position:absolute; right:8px; bottom:8px; z-index:2; padding:.36em .55em; border-radius:5px; background:rgba(2,5,10,.62); color:rgba(232,246,255,.90); font:700 clamp(6px,.48vw,8px)/1.1 "Segoe UI",sans-serif; letter-spacing:.07em; }
     .route-direction-flow { pointer-events:none; animation:route-flow 10s linear infinite; filter:drop-shadow(0 0 4px rgba(232,246,255,.95)) drop-shadow(0 0 8px rgba(20,236,255,.7)); }
     .snapshot-render .route-direction-flow { animation:none; }
@@ -2950,6 +2952,9 @@ PAGE = b"""<!doctype html>
     .wall.loading .information { visibility:hidden; }
     footer { gap:clamp(12px,1.2vw,22px); color:#52717e; font:600 clamp(9px,.72vw,13px)/1.25 "Segoe UI",sans-serif; letter-spacing:.075em; }
     .footer-credits { min-width:0; flex:1 1 auto; }
+    .footer-about { flex:0 0 auto; color:#718e99; font-size:.82em; font-weight:750; letter-spacing:.12em; text-decoration:none; }
+    .footer-about:hover,.footer-about:focus-visible { color:var(--cyan); }
+    .app-version { flex:0 0 auto; color:#52717e; font-size:.82em; letter-spacing:.055em; white-space:nowrap; }
     .footer-credit-line { display:inline; }
     .footer-credit-line-2::before,.footer-credit-line-3::before { content:"  /  "; white-space:pre; }
     .api-heart { display:inline-flex; align-items:center;vertical-align:middle;transform-origin:center; color:#FF8000; transition:color 300ms ease,opacity 300ms ease; }
@@ -3224,6 +3229,8 @@ PAGE = b"""<!doctype html>
         line-height:1.45;
         letter-spacing:.015em;
       }
+            .footer-about { display:inline-block; margin-top:5px; }
+            .app-version { display:block; margin-top:5px; text-align:right; }
       .footer-credits { display:block; min-width:0; white-space:normal; }
       .footer-credit-line { display:block; margin-top:4px; overflow-wrap:anywhere; }
       .footer-credit-line-2::before,.footer-credit-line-3::before { content:none; }
@@ -3362,7 +3369,7 @@ PAGE = b"""<!doctype html>
     </aside>
         <div id="footer-status" aria-live="polite">Connecting</div>
     </div>
-    <footer><span class="footer-credits"><span class="footer-credit-line footer-credit-line-1">For Sam <span class="api-heart" id="api-heart" aria-label="API heartbeat normal" title="API heartbeat: waiting for first response"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>&nbsp;&nbsp;&nbsp;&nbsp;Data: <a class="footer-attribution" href="https://adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> + <a class="footer-attribution" href="https://opendata.adsb.fi/" target="_blank" rel="noopener">ADSB.fi</a><span id="flightaware-credit" hidden> + <a class="footer-attribution" href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener">FlightAware</a></span> + <a class="footer-attribution" href="https://www.adsbdb.com/" target="_blank" rel="noopener">ADSBDB</a> + <a class="footer-attribution" href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></span><span class="footer-credit-line footer-credit-line-2">Map: <a class="footer-attribution" href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> + &copy; <a class="footer-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>&nbsp;&nbsp;/&nbsp;&nbsp;Places: <a class="footer-attribution" href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>&nbsp;&nbsp;/&nbsp;&nbsp;Logos: <a class="footer-attribution" href="https://github.com/soaring-symbols/soaring-symbols" target="_blank" rel="noopener">Soaring Symbols</a>&nbsp;&nbsp;/&nbsp;&nbsp;Flags: <a class="footer-attribution" href="https://github.com/catamphetamine/country-flag-icons" target="_blank" rel="noopener">country-flag-icons</a></span><span class="footer-credit-line footer-credit-line-3">Sound: arunangshubanerjee via <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a></span></span></footer>
+    <footer><span class="footer-credits"><span class="footer-credit-line footer-credit-line-1">For Sam <span class="api-heart" id="api-heart" aria-label="API heartbeat normal" title="API heartbeat: waiting for first response"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>&nbsp;&nbsp;&nbsp;&nbsp;Data: <a class="footer-attribution" href="https://adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> + <a class="footer-attribution" href="https://opendata.adsb.fi/" target="_blank" rel="noopener">ADSB.fi</a><span id="flightaware-credit" hidden> + <a class="footer-attribution" href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener">FlightAware</a></span> + <a class="footer-attribution" href="https://www.adsbdb.com/" target="_blank" rel="noopener">ADSBDB</a> + <a class="footer-attribution" href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></span><span class="footer-credit-line footer-credit-line-2">Map: <a class="footer-attribution" href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> + &copy; <a class="footer-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>&nbsp;&nbsp;/&nbsp;&nbsp;Places: <a class="footer-attribution" href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>&nbsp;&nbsp;/&nbsp;&nbsp;Logos: <a class="footer-attribution" href="https://github.com/soaring-symbols/soaring-symbols" target="_blank" rel="noopener">Soaring Symbols</a>&nbsp;&nbsp;/&nbsp;&nbsp;Flags: <a class="footer-attribution" href="https://github.com/catamphetamine/country-flag-icons" target="_blank" rel="noopener">country-flag-icons</a></span><span class="footer-credit-line footer-credit-line-3">Sound: arunangshubanerjee via <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a></span></span><a class="footer-about" href="/about">ABOUT</a><span class="app-version">Over-Head v__APP_VERSION__</span></footer>
   </section>
     <div class="location-activation" id="location-activation" role="status" aria-live="polite" hidden><span id="location-activation-message">Use your current location for nearby aircraft.</span><button id="location-activate" type="button">USE MY LOCATION</button><button id="location-manual" type="button">CHOOSE MANUALLY</button></div>
   <div class="snapshot-flash" id="snapshot-flash" aria-hidden="true"></div>
@@ -4908,7 +4915,13 @@ PAGE = b"""<!doctype html>
   </script>
 </body>
 </html>
-"""
+""".replace(b"__APP_VERSION__", APP_VERSION.encode("ascii"))
+
+ABOUT_PAGE = (
+    Path(__file__).resolve().with_name("about.html").read_bytes()
+    .replace(b"__APP_VERSION__", APP_VERSION.encode("ascii"))
+)
+LICENSE_TEXT = Path(__file__).resolve().with_name("LICENSE").read_bytes()
 
 
 def circular_difference_degrees(first: float, second: float) -> float:
@@ -8346,13 +8359,17 @@ def apply_visitor_location_change(
 
 def configuration_required_handler(config_path: Path):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "Over-Head"
+        server_version = f"Over-Head/{APP_VERSION}"
         sys_version = ""
 
         def do_GET(self) -> None:
             path = urlsplit(self.path).path
             if path in {"/", "/setup"}:
                 self.send(HTTPStatus.OK, "text/html; charset=utf-8", CONFIG_REQUIRED_PAGE)
+            elif path in {"/about", "/about/"}:
+                self.send(HTTPStatus.OK, "text/html; charset=utf-8", ABOUT_PAGE)
+            elif path == "/LICENSE":
+                self.send(HTTPStatus.OK, "text/plain; charset=utf-8", LICENSE_TEXT)
             else:
                 self.send(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"Not found")
 
@@ -8458,7 +8475,7 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
     visitor_mutation_paths = {"/snapshots", "/track", "/location"}
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "Over-Head"
+        server_version = f"Over-Head/{APP_VERSION}"
         sys_version = ""
 
         def visitor_context(self, touch_activity: bool = True, create: bool = False):
@@ -8540,6 +8557,10 @@ def handler_factory(state: FrameState, settings, refresh_event: threading.Event,
                     return
                 state, settings, tracker, snapshots, lease, session = context
             if path == "/": self.send(HTTPStatus.OK, "text/html; charset=utf-8", PAGE, cache=False)
+            elif path in {"/about", "/about/"}:
+                self.send(HTTPStatus.OK, "text/html; charset=utf-8", ABOUT_PAGE, cache=False)
+            elif path == "/LICENSE":
+                self.send(HTTPStatus.OK, "text/plain; charset=utf-8", LICENSE_TEXT, cache=False)
             elif path == "/frame.png":
                 with state.lock: body = state.png
                 self.send(HTTPStatus.OK, "image/png", body, cache=False)

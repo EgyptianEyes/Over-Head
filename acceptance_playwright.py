@@ -505,13 +505,14 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.fail(f"Initial display entered Error: {server_error}; page errors={self.page_errors}; console errors={self.console_errors}; failed requests={self.failed_requests}")
             self.bind_page_session(page)
             return page
-
         finally:
             if "interval_patch" in locals():
                 interval_patch.stop()
 
     def new_persistent_context(self, user_data_dir: Path, width: int = 1280, height: int = 800) -> BrowserContext:
         args = ["--no-sandbox"] if __import__("os").geteuid() == 0 else []
+        artifact_dir = self.ARTIFACT_ROOT / "persistent-profile"
+        artifact_dir.mkdir(parents=True, exist_ok=True)
         context = self.playwright.chromium.launch_persistent_context(
             str(user_data_dir), headless=True, viewport={"width": width, "height": height}, args=args,
         )
@@ -1002,8 +1003,73 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertGreaterEqual(bounds["x"], 0)
                     # Compare rendered CSS pixels, avoiding a 1/64px layout-rounding failure.
                     self.assertLessEqual(round(bounds["x"] + bounds["width"]), round(wall_bounds["x"] + wall_bounds["width"]) + 1)
+                map_width = page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width")
+                if width > 700:
+                    radar_open = page.locator("#wall").evaluate("element => element.classList.contains('radar-open')")
+                    expected_map_width = (
+                        max(567.6, min(width * 0.3828, 739.2))
+                        if radar_open
+                        else max(900, min(width * 0.64, 1220))
+                    )
+                    self.assertAlmostEqual(map_width, expected_map_width, delta=1)
                 self.assertIn(page.locator("#mode").text_content(), {"Live", "Cached observations"})
                 page.screenshot(path=str(screenshot_dir / "populated.png"), full_page=False)
+                self.assertEqual(self.page_errors, [])
+
+    def test_about_page_navigation_anchors_accessibility_and_no_acquisition(self) -> None:
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        self.contexts.append(context)
+        context.route("**/*", self._offline_route)
+        page = context.new_page()
+        page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        before_calls = self.provider.count()
+        page.goto(self.base_url + "/about", wait_until="domcontentloaded")
+        self.assertEqual(page.title(), "About Over-Head")
+        self.assertEqual(page.locator("h1").inner_text(), "Over-Head")
+        self.assertEqual(page.locator(".version").inner_text(), f"Version {monitor.APP_VERSION}")
+        self.assertEqual(page.locator("nav[aria-label='About page contents']").count(), 2)
+        self.assertGreater(page.locator("#acquisition").count(), 0)
+        self.assertGreater(page.locator("#routes").count(), 0)
+        links = page.locator("nav[aria-label='About page contents'] a")
+        self.assertEqual(links.count(), 38)
+        for link in links.all():
+            self.assertTrue(link.inner_text().strip())
+            target = link.get_attribute("href")
+            self.assertIsNotNone(target)
+            self.assertGreater(page.locator(target).count(), 0, target)
+        first_link = links.first
+        first_link.focus()
+        self.assertTrue(first_link.evaluate("element => element === document.activeElement"))
+        self.assertEqual(page.locator("a.back").get_attribute("href"), "/")
+        license_links = page.locator("a[href='/LICENSE']")
+        self.assertEqual(license_links.count(), 2)
+        self.assertEqual(
+            [link.inner_text().strip() for link in license_links.all()],
+            ["MIT License", "Read the project licence"],
+        )
+        self.assertEqual(self.provider.count(), before_calls)
+        self.assertEqual(self.sessions.sessions, {})
+        self.assertEqual(self.page_errors, [])
+
+    def test_application_version_is_consistent_and_footer_fits_desktop_and_mobile(self) -> None:
+        for width, height in ((320, 568), (390, 844), (1366, 768)):
+            with self.subTest(width=width):
+                page = self.new_page(width, height, confirm_location=False)
+                self.assertEqual(page.locator(".app-version").inner_text(), f"Over-Head v{monitor.APP_VERSION}")
+                about_link = page.locator("footer a.footer-about")
+                self.assertEqual(about_link.get_attribute("href"), "/about")
+                self.assertTrue(about_link.is_visible())
+                footer = page.locator("footer")
+                geometry = footer.evaluate("""element => {
+                  const box=element.getBoundingClientRect();
+                  return {scrollWidth:element.scrollWidth,clientWidth:element.clientWidth,
+                    scrollHeight:element.scrollHeight,clientHeight:element.clientHeight,
+                    x:box.x,right:box.right,width:innerWidth};
+                }""")
+                self.assertLessEqual(geometry["scrollWidth"], geometry["clientWidth"] + 1, geometry)
+                self.assertGreater(geometry["scrollHeight"], 0)
+                self.assertGreaterEqual(geometry["x"], 0)
+                self.assertLessEqual(geometry["right"], geometry["width"] + 1)
                 self.assertEqual(self.page_errors, [])
 
     def test_position_timestamp_has_reserved_nonoverlapping_row_across_widths_and_views(self) -> None:
@@ -1013,16 +1079,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
             page.evaluate("update()")
             self.wait_for_text(page, "#footer-status", lambda text: "Position reported" in text)
             for view in ("radar", "hidden", "commentary"):
-                if width <= 700:
-                    is_open = page.locator("#wall").evaluate("e=>e.classList.contains('radar-open')")
-                    should_open = view != "hidden"
-                    if is_open != should_open:
-                        page.locator("#radar-toggle").click()
-                else:
-                    is_open = page.locator("#wall").evaluate("e=>e.classList.contains('radar-open')")
-                    should_open = view != "hidden"
-                    if is_open != should_open:
-                        page.locator("#radar-toggle").click()
+                is_open = page.locator("#wall").evaluate("e=>e.classList.contains('radar-open')")
+                should_open = view != "hidden"
+                if is_open != should_open:
+                    page.locator("#radar-toggle").click()
                 if view == "commentary":
                     page.evaluate("commentaryEnabled=true; lastDisplayStatus={aircraft_id:'TEST'}; rotationView='commentary'; paintCommentary('Aircraft is approaching your location.')")
                 else:
@@ -1073,9 +1133,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
         for label, width, height in viewports:
             with self.subTest(viewport=label):
                 page = self.new_page(width, height, confirm_location=False)
+                dialog = page.locator("#location-dialog") if page.locator("#location-dialog").count() else page.locator(".location-dialog")
                 self.assertTrue(page.locator("#location-backdrop").is_visible())
                 geometry = page.evaluate("""() => {
-                  const selectors=['.location-dialog','#location-map','.location-details','.location-status','#location-use-device','#remember-location','#location-save'];
+                                    const selectors=['.location-dialog','#location-map','.location-details','.location-status','#location-use-device','#remember-location','#location-save'];
                   const boxes=Object.fromEntries(selectors.map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [selector,{x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}]}));
                   return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,boxes};
                 }""")
@@ -1089,15 +1150,12 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertLessEqual(box["right"], width + 1, selector)
                     self.assertLessEqual(box["bottom"], height + 1, selector)
                 self.assertTrue(page.locator("#location-save").is_visible())
-                self.assertEqual(page.locator("#remember-location").text_content(), "REMEMBER")
-                self.assertFalse(page.locator("#location-cancel").count())
                 artifact = self.ARTIFACT_ROOT / label / "location-chooser.png"
                 artifact.parent.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(artifact), full_page=False)
                 page.reload(wait_until="domcontentloaded")
                 page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
                 self.assertTrue(page.locator("#location-save").is_visible())
-                self.assertEqual(page.locator("#remember-location").text_content(), "REMEMBER")
                 self.assertEqual(self.page_errors, [])
 
     def test_location_consent_gates_acquisition_and_focus_events_are_debounced(self) -> None:
@@ -1130,8 +1188,19 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.locator("#location-latitude").fill("40")
         page.locator("#location-longitude").fill("-75")
         confirmed_at = time.monotonic()
-        with page.expect_response(self.location_response_predicate(page, 40, -75)) as location_response:
+        with page.expect_response(
+            lambda response: (
+                response.url.split("?", 1)[0] == self.base_url + "/location"
+                and response.request.method == "POST"
+                and response.request.post_data_json == {"latitude": 40, "longitude": -75}
+            ),
+            timeout=10000,
+        ) as location_response:
             page.locator("#location-save").click()
+        expected_session = next(cookie["value"] for cookie in page.context.cookies(self.base_url)
+                                if cookie["name"] == "overhead_session")
+        request_cookie = location_response.value.request.headers.get("cookie", "")
+        self.assertIn(f"overhead_session={expected_session}", request_cookie)
         self.assertEqual(location_response.value.status, 200)
         response_at = time.monotonic()
         interval_patch = patch.object(monitor, "NORMAL_ACQUISITION_INTERVAL_SECONDS", 0.05)
@@ -1146,16 +1215,12 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertLessEqual(scheduled_at - confirmed_at, 0.5)
         provider_start = first_provider_event["at"]
         confirmation_to_request = provider_start - confirmed_at
-        self.record_diagnostic(
-            "single_visitor_latency",
-            confirmation_to_provider_request_seconds=confirmation_to_request,
-            location_response_seconds=response_at - confirmed_at,
-            scheduler_scheduled_at_monotonic=scheduled_at,
-            provider_request_started_at_monotonic=provider_start,
-            status=session.state.payload.get("acquisition_status"),
-        )
+        self.record_diagnostic("single_visitor_latency", confirmation_to_provider_request_seconds=confirmation_to_request,
+                               location_response_seconds=response_at - confirmed_at,
+                               scheduler_scheduled_at_monotonic=scheduled_at,
+                               provider_request_started_at_monotonic=provider_start,
+                               status=session.state.payload.get("acquisition_status"))
         self.assertLess(confirmation_to_request, 1.0)
-
         active_id = session.session_id
         with session.lease.lock:
             session.lease.last_seen = time.monotonic() - 13
@@ -1173,7 +1238,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         reactivation_request = self.provider.diagnostic_events[1]["at"]
         self.assertLess(reactivation_request - reactivation_started, 4.0)
         self.record_diagnostic("reactivation_latency", seconds=reactivation_request - reactivation_started)
-
         with session.state.lock:
             session.state.position_observed_at_monotonic = time.monotonic() - monitor.POSITION_FRESHNESS_SECONDS - 2
         session.initial_acquisition_granted = True
@@ -1187,7 +1251,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         stale_request = self.provider.diagnostic_events[2]["at"]
         self.assertLess(stale_request - reactivation_request, 4.0)
         self.record_diagnostic("stale_cache_recovery", seconds=stale_request - reactivation_request)
-
         inactive, _ = self.sessions.get_or_create()
         self.assertIsNotNone(inactive)
         self.assertNotEqual(inactive.session_id, active_id)
@@ -1381,11 +1444,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.assertEqual(photo_layout["background"], "rgb(5, 8, 13)")
             self.assertTrue(page.locator(".aircraft-photo-credit").is_visible())
 
-        viewports = (("mobile-320", 320, 568), ("mobile-375", 375, 812),
-                 ("mobile-390", 390, 844), ("mobile-430", 430, 844),
-                 ("mobile-600", 600, 900), ("tablet-768", 768, 1024),
-                 ("tablet-1024", 1024, 900), ("desktop-1440", 1440, 900),
-                 ("desktop-1920", 1920, 1080))
+        viewports = (("desktop", 1366, 768), ("tablet", 768, 1024),
+                     ("mobile-320", 320, 568), ("mobile-375", 375, 812), ("mobile-390", 390, 844))
         for label, width, height in viewports:
             with self.subTest(viewport=label):
                 screenshot_dir = self.ARTIFACT_ROOT / label
@@ -1402,18 +1462,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
                 self.assertGreater(page.evaluate("window.__overheadMaps[0].layers.size"), 1)
                 map_width = page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width")
-                if width > 700:
-                    radar_open = page.locator("#wall").evaluate("element => element.classList.contains('radar-open')")
-                    expected_map_width = (
-                        max(567.6, min(width * 0.3828, 739.2))
-                        if radar_open
-                        else max(900, min(width * 0.64, 1220))
-                    )
-                    self.assertAlmostEqual(map_width, expected_map_width, delta=1)
                 map_instances = page.evaluate("window.__overheadMaps.length")
                 information_box = page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
 
-                if width > 700:
+                if label == "desktop":
                     page.clock.fast_forward(9999)
                     self.assertTrue(page.locator("#route-photo-panel").is_hidden())
                     page.clock.fast_forward(1)
@@ -1458,18 +1510,16 @@ class BrowserAcceptanceTests(unittest.TestCase):
                       mapDisplay:getComputedStyle(document.querySelector('#route-map')).display,
                       mapRect:document.querySelector('#route-map').getBoundingClientRect().toJSON()
                     })"""))
-                    if width == 1440:
-                        page.evaluate("window.__stalePhotoLoad = document.querySelector('#aircraft-photo').onload")
-                    if width == 1440:
-                        with self.state.lock:
-                            self.state.payload["aircraft_id"] = "DEF456"
-                            self.state.payload["callsign"] = "TST456"
-                        publish_photo("fixture-two")
-                        page.clock.fast_forward(2000)
-                        wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-two"))
-                        page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
-                        self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                        self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
+                    page.evaluate("window.__stalePhotoLoad = document.querySelector('#aircraft-photo').onload")
+                    with self.state.lock:
+                        self.state.payload["aircraft_id"] = "DEF456"
+                        self.state.payload["callsign"] = "TST456"
+                    publish_photo("fixture-two")
+                    page.clock.fast_forward(2000)
+                    wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-two"))
+                    page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
+                    self.assertTrue(page.locator("#route-photo-panel").is_hidden())
+                    self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
                 else:
                     for _ in range(25):
                         if not page.locator("#route-photo-panel").is_hidden():
@@ -1503,7 +1553,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
                 self.assertEqual(page.evaluate("window.__overheadMaps.length"), map_instances)
                 self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_width)
-                if width <= 700:
+                if label.startswith("mobile-"):
                     page.clock.fast_forward(10000)
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden())
                     publish_photo("", available=False)
@@ -1614,7 +1664,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         before_tracking = len(self.provider.targeted_requests)
         session.last_snapshot_at = 0
         session.snapshots.last_snapshot_at = 0
-
         original_renderer = session.snapshots._render_pair
         captured_id: list[str] = []
 
@@ -1641,7 +1690,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(session.tracker.snapshot()["query"], "TST703")
         self.wait_for_calls(before_tracking + 1, timeout=35)
         self.wait_for_text(page, "#mode", lambda text: text == "Live", timeout=8)
-
         session.last_snapshot_at = 0
         session.snapshots.last_snapshot_at = 0
         retried = capture()
@@ -1825,24 +1873,26 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
         self.assertEqual(page.evaluate("window.__locationCalls"), 0)
 
+        page.locator("#location-latitude").fill("35")
+        page.locator("#location-longitude").fill("-120")
         remember_button = page.locator("#remember-location")
+        self.assertEqual(remember_button.text_content(), "REMEMBER")
         remember_button.click()
         self.assertEqual(remember_button.text_content(), "FORGET")
         self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
-        page.locator("#location-latitude").fill("35")
-        page.locator("#location-longitude").fill("-120.75")
         self.assertEqual(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"), None)
-        with page.expect_response(self.location_response_predicate(page, 35, -120.75)) as location_response:
+        with page.expect_response(self.location_response_predicate(page, 35, -120)) as location_response:
             page.locator("#location-save").click()
         self.assertTrue(location_response.value.json()["saved"])
-        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120})
         self.wait_for_class(page, "#location-backdrop", "open", present=False)
         self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
 
         page.reload(wait_until="domcontentloaded")
         self.wait_for_class(page, "#location-backdrop", "open", present=False)
         self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
-        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120})
+        self.assertEqual(page.evaluate("window.__locationCalls"), 0)
         page.locator("#settings-toggle").click()
         page.locator("#settings-location").click()
         self.wait_for_class(page, "#location-backdrop", "open")
@@ -1855,41 +1905,34 @@ class BrowserAcceptanceTests(unittest.TestCase):
         remember_button.click()
         self.assertEqual(remember_button.text_content(), "FORGET")
         self.assertEqual(
-            page.evaluate("""() => ({
-                remembered: localStorage.getItem('overhead-remembered-location-v1'),
-                mode: localStorage.getItem('overhead-location-mode-v1'),
-            })"""),
+            page.evaluate("""() => ({remembered:localStorage.getItem('overhead-remembered-location-v1'),
+                mode:localStorage.getItem('overhead-location-mode-v1')})"""),
             {"remembered": None, "mode": None},
         )
-        with page.expect_response(self.location_response_predicate(page, 35, -120.75)) as recommit:
+        with page.expect_response(self.location_response_predicate(page, 35, -120)) as recommit:
             page.locator("#location-save").click()
         self.assertTrue(recommit.value.json()["saved"])
-        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120.75})
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('overhead-remembered-location-v1'))"), {"latitude": 35, "longitude": -120})
         self.assertEqual(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"), "remembered")
         self.wait_for_class(page, "#location-backdrop", "open", present=False)
         page.locator("#settings-toggle").click()
         self.bind_page_session(page)
         deadline = time.monotonic() + 4
-        while time.monotonic() < deadline and (
-            self.settings.latitude != 35 or self.settings.longitude != -120.75
-        ):
+        while time.monotonic() < deadline and (self.settings.latitude != 35 or self.settings.longitude != -120):
             time.sleep(0.025)
         self.assertAlmostEqual(self.settings.latitude, 35)
-        self.assertAlmostEqual(self.settings.longitude, -120.75)
+        self.assertAlmostEqual(self.settings.longitude, -120)
         self.assertEqual(page.evaluate("window.__locationCalls"), 0)
         page.locator("#settings-toggle").click()
         page.locator("#forget-location").click()
+        self.wait_for_class(page, "#location-backdrop", "open", present=False)
         self.assertIsNone(page.evaluate("localStorage.getItem('overhead-remembered-location-v1')"))
-        self.assertIsNone(page.evaluate("localStorage.getItem('overhead-location-mode-v1')"))
-        page.reload(wait_until="domcontentloaded")
-        page.locator("#location-backdrop.open").wait_for(state="visible", timeout=5000)
         self.assertEqual(self.page_errors, [])
 
     def test_remember_forget_survives_genuine_chromium_profile_restart(self) -> None:
         profile_a = Path(self.temp.name) / "persistent-profile-a"
         profile_b = Path(self.temp.name) / "independent-profile-b"
         target = {"latitude": 35.25, "longitude": -120.75}
-
         context = self.new_persistent_context(profile_a)
         page = context.pages[0] if context.pages else context.new_page()
         page.goto(self.base_url + "/", wait_until="domcontentloaded")

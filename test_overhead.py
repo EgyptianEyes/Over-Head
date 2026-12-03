@@ -2752,6 +2752,32 @@ class VisitorSessionTests(unittest.TestCase):
         self.assertIn("https://tile.openstreetmap.org", headers["content-security-policy"])
         self.assertNotIn("Python", headers.get("server", ""))
 
+    def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
+        provider_calls = []
+        with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
+            for path in ("/about", "/about/", "/LICENSE"):
+                status, cookie, body = self.request("GET", path)
+                self.assertEqual(status, 200)
+                self.assertIsNone(cookie)
+                if path != "/LICENSE":
+                    self.assertIn(f"Version {monitor.APP_VERSION}".encode(), body)
+                    self.assertIn(f"Over-Head v{monitor.APP_VERSION}".encode(), body)
+                    self.assertNotIn(b"__APP_VERSION__", body)
+                    self.assertIn(b'href="#acquisition"', body)
+                    self.assertIn(b"<details>", body)
+                    self.assertIn(b"Aircraft display remains on Scanning", body)
+                else:
+                    self.assertIn(b"MIT License", body)
+                    self.assertIn(b"Permission is hereby granted", body)
+            self.assertEqual(provider_calls, [])
+        self.assertEqual(self.sessions.sessions, {})
+
+    def test_live_footer_links_to_about_and_uses_authoritative_version(self):
+        footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
+        self.assertIn(b'href="/about">ABOUT</a>', footer)
+        self.assertIn(f"Over-Head v{monitor.APP_VERSION}".encode(), footer)
+        self.assertEqual(PAGE.count(b"Over-Head v"), 1)
+
     def test_snapshot_restart_reconciliation_stays_inside_archive_root(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "visitors"
