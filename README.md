@@ -1,6 +1,16 @@
 # Over-Head
 
-**Version 0.1.0** — the initial formal project version.
+**Version 0.1.1** — provider resilience and presentation consistency improvements.
+
+This development version isolates request-specific failures from provider-wide
+cooldowns, records bounded provider failure and recovery diagnostics, and keeps
+geographic and targeted aircraft requests within shared provider and aggregate
+budgets. The browser presentation now keeps airline branding in a stable card
+slot, right-shifts and feathers the route map, reserves room for metric-history
+rows, gives provider-unavailable status a dedicated readable panel, and aligns
+mobile footer controls on a shared baseline. The technical acquisition and
+diagnostic details are described below; these changes do not imply a release or
+verify live provider availability or permitted request rates.
 
 A wall-mounted live aircraft display for a standard monitor. Over-Head retrieves
 live aircraft primarily from ADSB.lol, with ADSB.fi available as a fallback,
@@ -26,6 +36,13 @@ The main display shows:
 - a live route map with origin, aircraft position and destination
 - an optional wider-area radar
 - scanning, live, reconnecting, rate-limited, demo and error status
+
+Airline text and a loaded wordmark use the same fixed card-level brand slot, so
+the identity position does not move when the representation changes. The route
+map is shifted right in its desktop layouts and uses a deeper left-side horizontal
+feather than on the right. Metric cards reserve space for all 30-, 60- and
+90-second history rows. Provider-unavailable notices wrap in a dedicated panel,
+and the mobile About/version controls share a footer baseline.
 
 When a successful aircraft response contains no eligible current or retained
 selection, the status shows **Scanning** and the idle message rotates. A
@@ -66,8 +83,9 @@ returns to the Flight pane so the newly locked aircraft is visible immediately;
 the tracking lock itself remains active.
 
 The mobile footer is intentionally rendered as three compact acknowledgement
-groups with naturally wrapping links. Operational status has its own readable row
-above the credits; short screens scroll vertically instead of clipping either row.
+groups with naturally wrapping links. Operational status has a dedicated readable,
+wrapping row above the credits, and About/version controls align on a shared
+baseline; short screens scroll vertically instead of clipping either row.
 
 ## Persistent flight tracking
 
@@ -406,12 +424,15 @@ The map:
 - centres the complete route rather than the aircraft alone
 - animates a persistent ten-second brightness sweep from origin to destination
   to communicate route direction
-- applies a brighter centre and four-edge feather so the map blends into the
-  surrounding panel
+- applies a brighter centre and four-edge feather, with a deeper left-side
+  horizontal blend than the right, so the map blends into the surrounding panel
 - uses stronger tonal separation between land and water while retaining the
   dark Over-Head appearance
 
-With the radar open, the established map dimensions and framing are preserved.
+With the radar open, its responsive map dimensions are preserved and its horizontal
+position is shifted right. The full route map and aircraft photo reuse the same
+frame and mask, while tile treatment remains separate from the map-container
+feather.
 When the radar is closed, the map uses the extra horizontal space without
 increasing its height, moves upward slightly, and uses a tighter vertical route
 fit. Its container edges are blended into the main panel so there is no visible
@@ -1076,13 +1097,18 @@ ADSBDB provide enrichment, not aircraft-position fallback.
 
 Unavailable, forbidden, rate-limited, malformed, missing-target, conflicting or
 stale responses can trigger eligible fallback. A satisfactory response stops
-additional provider requests. HTTP 403 starts at a five-minute cooldown; network,
-timeout, invalid-response and other HTTP failures start at 30 seconds, with
-exponential backoff capped at one hour. An explicit `Retry-After` value on an
-HTTP error response, including an HTTP date, is never shortened by that cap.
-Provider cooldowns and budgets are
-shared across acquisition modes, and the primary is eligible again after recovery.
-The legacy `x-ratelimit-reset` interpretation remains unverified against provider
+additional provider requests. Provider-wide restrictions (401/403), rate limits
+(429), server errors and transport failures pause that provider across geographic,
+hex-targeted and callsign-targeted work. HTTP 403 starts at a five-minute minimum;
+other provider-wide failures start at 30 seconds and can back off to one hour. An
+explicit `Retry-After`, including an HTTP date, is not shortened by the local
+backoff cap. Invalid response structure/data and other request-specific HTTP
+rejections receive a separate cooldown for that provider and request category,
+so an unusable geographic response does not silence unrelated target lookups.
+Provider and request-category cooldowns are local memory; successful use clears
+the corresponding cooldown/backoff and records recovery. Request budgets remain
+provider-wide and aggregate across geographic and targeted calls. The legacy
+`x-ratelimit-reset` interpretation remains unverified against provider
 documentation; a valid `Retry-After` takes precedence.
 
 Normalized records preserve identity, registration, callsign, coordinates, altitude,
@@ -1108,9 +1134,13 @@ substitutes demonstration aircraft.
 Provider diagnostics are available from the running monitor at
 `http://127.0.0.1:8765/provider-status`.
 They include active/last-successful provider, last observation and actual age,
-request counters, last response status, cooldowns, budget delays and switch reason.
-Session `/status` also includes the acquisition interval, observation source and
-timestamp, and tracking acquisition outcome.
+request counters and response counts, last response status, provider-wide and
+geographic/hex/callsign cooldowns, budget delays, last attempted request category,
+provider-switch reason and a bounded history of identifier-free failure/recovery
+events. Session `/status` also includes the acquisition interval, observation
+source and timestamp, filtering/queue diagnostics, and tracking acquisition
+outcome. These diagnostics are local snapshots: they do not issue health probes
+or persist aircraft identifiers in the provider transition history.
 
 Validation: `python -m unittest discover` runs the deterministic regression and
 workload checks, including route-source selection, static standing-route

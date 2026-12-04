@@ -623,17 +623,17 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"brandName.textContent=airlineLabel", PAGE)
 
     def test_route_brand_matches_edited_composition_without_affecting_layout(self):
-        self.assertIn(b".flight-heading { position:relative", PAGE)
-        self.assertIn(b".route-visual { position:absolute; top:clamp(-126px,-13.5vh,-112px); right:clamp(10px,2vw,40px)", PAGE)
-        self.assertIn(b".route-brand { position:absolute; top:0", PAGE)
+        self.assertIn(b".flight-heading { position:static", PAGE)
+        self.assertIn(b".route-visual { position:absolute; top:0; right:clamp(0px,1.2vw,22px)", PAGE)
+        self.assertIn(b".route-brand { position:absolute; top:clamp(22px,2.4vh,30px)", PAGE)
         self.assertIn(b"background:linear-gradient(90deg", PAGE)
-        self.assertIn(b".route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px)", PAGE)
-        self.assertIn(b"left:auto; right:clamp(-100px,calc(4vw - 70px),8px)", PAGE)
+        self.assertIn(b".route-map { display:none; position:absolute; top:clamp(112px,12.5vh,132px)", PAGE)
+        self.assertIn(b"left:auto; right:clamp(-148px,calc(4vw - 126px),-40px)", PAGE)
         self.assertIn(b"async function fitLogoArtwork(img)", PAGE)
 
     def test_route_map_remains_ten_percent_larger_and_route_has_25_percent_padding(self):
-        self.assertIn(b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }", PAGE)
-        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }", PAGE)
+        self.assertIn(b".wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }", PAGE)
+        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }", PAGE)
         self.assertIn(b"const horizontalPadding=.25;", PAGE)
         self.assertIn(b"const verticalPadding=radarOpen?.25:.22;", PAGE)
         self.assertIn(b"size.x*(1-horizontalPadding*2)", PAGE)
@@ -642,9 +642,10 @@ class OverHeadTests(unittest.TestCase):
     def test_route_map_uses_soft_four_edge_feather(self):
         self.assertIn(b"opacity:.78", PAGE)
         self.assertIn(b"brightness(.62)", PAGE)
-        self.assertIn(b"linear-gradient(to right,#000207", PAGE)
-        self.assertIn(b"linear-gradient(to bottom,#02050a", PAGE)
-        self.assertIn(b"rgba(0,2,7,.18) 31%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.42) 29%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.72) 90%", PAGE)
+        self.assertIn(b"#route-map:not(.photo-active)", PAGE)
+        self.assertIn(b"linear-gradient(to bottom,transparent 0%", PAGE)
         self.assertIn(b"border:0", PAGE)
         self.assertIn(b"box-shadow:none", PAGE)
 
@@ -661,7 +662,7 @@ class OverHeadTests(unittest.TestCase):
         )
 
     def test_ui_revision_identifies_header_logo_map_layout(self):
-        self.assertIn(b'overhead-ui-revision" content="commentary-hide-radar-v91"', PAGE)
+        self.assertIn(b'overhead-ui-revision" content="display-consistency-v92"', PAGE)
         self.assertIn(b'<div class="brand"><img class="brand-logo" id="brand-logo" alt="Over-Head"></div>', PAGE)
         self.assertIn(b'class="route-brand-logo" id="operator-logo"', PAGE)
         self.assertNotIn(b'id="logo-box"', PAGE)
@@ -692,7 +693,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"OverHead Acherus Militant", PAGE)
 
     def test_main_panel_allows_airline_logo_to_cross_border(self):
-        self.assertIn(b"main { position:relative; z-index:1; min-height:0; border:1px solid var(--line)", PAGE)
+        self.assertIn(b"main { position:relative; z-index:1; min-width:0; min-height:0; border:1px solid var(--line)", PAGE)
         self.assertIn(b"overflow:visible", PAGE)
         self.assertIn(b".route-brand { position:absolute", PAGE)
         self.assertIn(b"z-index:20", PAGE)
@@ -762,10 +763,10 @@ class OverHeadTests(unittest.TestCase):
             self.assertEqual(overhead_logo_asset(root), (svg, "image/svg+xml"))
 
     def test_map_keeps_horizontal_position_brightness_and_vertical_feathering(self):
-        self.assertIn(b"top:clamp(90.882px,10.3275vh,99.144px)", PAGE)
-        self.assertIn(b"left:auto; right:clamp(-100px,calc(4vw - 70px),8px)", PAGE)
-        self.assertIn(b"linear-gradient(to right,#000207", PAGE)
-        self.assertIn(b"linear-gradient(to bottom,#02050a", PAGE)
+        self.assertIn(b"top:clamp(112px,12.5vh,132px)", PAGE)
+        self.assertIn(b"left:auto; right:clamp(-148px,calc(4vw - 126px),-40px)", PAGE)
+        self.assertIn(b"linear-gradient(to right,transparent 0%", PAGE)
+        self.assertIn(b"linear-gradient(to bottom,transparent 0%", PAGE)
         self.assertIn(b"opacity:.78", PAGE)
         self.assertIn(b"brightness(.62)", PAGE)
 
@@ -835,11 +836,11 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"pointer-events:auto; z-index:0", PAGE)
 
     def test_left_map_feather_extends_further_than_right(self):
-        self.assertIn(b"rgba(0,2,7,.78) 10%", PAGE)
-        self.assertIn(b"rgba(0,2,7,.46) 19%", PAGE)
-        self.assertIn(b"rgba(0,2,7,0) 46%", PAGE)
-        self.assertIn(b"rgba(2,5,10,0) 72%", PAGE)
-        self.assertIn(b"rgba(2,5,10,.16) 83%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.42) 29%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.82) 39%", PAGE)
+        self.assertIn(b"#000 46%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.72) 90%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.28) 96%", PAGE)
 
     def test_header_logo_is_preloaded_without_visible_placeholder(self):
         self.assertIn(b'class="brand-logo" id="brand-logo" alt="Over-Head"', PAGE)
@@ -1031,8 +1032,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"footer-status", footer)
         content = PAGE[PAGE.index(b'<div class="content">'):PAGE.index(b'<footer>')]
         self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', content)
-        self.assertIn(b"#footer-status { position:relative; z-index:5; grid-column:1; grid-row:2;", PAGE)
-        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:2; grid-row:2; }", PAGE)
+        self.assertIn(b"#footer-status { position:absolute; z-index:5; left:auto; right:clamp(18px,2.4vw,48px);", PAGE)
+        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:1; grid-row:2; }", PAGE)
+        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { position:static; width:100%; justify-self:stretch; align-self:start; }", PAGE)
         self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', PAGE)
 
     def test_route_direction_animation_survives_status_refreshes(self):
@@ -1044,8 +1046,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"clearRouteMap(); routeFlowKey=''; return;", PAGE)
 
     def test_location_selector_initialises_leaflet_with_valid_view(self):
-        self.assertIn(b"function initialiseLocationMap(latitude,longitude)", PAGE)
-        self.assertIn(b".setView([lat,lon],12)", PAGE)
+        self.assertIn(b"function initialiseLocationMap(latitude,longitude,zoom=12)", PAGE)
+        self.assertIn(b".setView([lat,lon],zoom)", PAGE)
+        self.assertIn(b".setView([lat,lon],zoom,{animate:false})", PAGE)
         self.assertIn(b"const currentZoom=locationMap.getZoom()", PAGE)
         self.assertIn(b"const zoom=Number.isFinite(currentZoom)?Math.max(currentZoom,13):13", PAGE)
         self.assertNotIn(b"Math.max(locationMap.getZoom(),13)", PAGE)
@@ -1134,9 +1137,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"flightaware_api_key", PAGE)
 
     def test_radar_closed_map_moves_up_fifteen_percent_only(self):
-        self.assertIn(b".route-map { display:none; position:absolute; top:clamp(90.882px,10.3275vh,99.144px)", PAGE)
-        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px)", PAGE)
-        self.assertIn(b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px)", PAGE)
+        self.assertIn(b".route-map { display:none; position:absolute; top:clamp(112px,12.5vh,132px)", PAGE)
+        self.assertIn(b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px)", PAGE)
+        self.assertIn(b".wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px)", PAGE)
 
     def test_unknown_route_is_always_regular_weight(self):
         self.assertIn(b".callsign.route-unknown { color:var(--muted); font-weight:400; letter-spacing:0; }", PAGE)
@@ -1153,9 +1156,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"renderAltitude(d.altitude)", PAGE)
 
     def test_left_map_feather_blends_into_panel_without_vertical_seam(self):
-        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%", PAGE)
+        self.assertIn(b"linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%", PAGE)
         self.assertIn(b".route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none;", PAGE)
-        self.assertIn(b"rgba(2,5,10,0) 72%", PAGE)
+        self.assertIn(b"rgba(0,0,0,.72) 90%", PAGE)
 
     def test_footer_uses_normal_capitalization(self):
         self.assertIn(b"Data: ", PAGE)
@@ -1341,11 +1344,11 @@ class OverHeadTests(unittest.TestCase):
 
     def test_closed_radar_map_is_wider_but_same_height(self):
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
             PAGE,
         )
         self.assertIn(
-            b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
 
@@ -1357,7 +1360,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"size.y*(1-verticalPadding*2)", PAGE)
 
     def test_map_left_separator_is_explicitly_covered(self):
-        self.assertIn(b"linear-gradient(to right,#000207 0%,rgba(0,2,7,.96) 2%", PAGE)
+        self.assertIn(b"linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%", PAGE)
         self.assertIn(b".route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none;", PAGE)
         self.assertIn(b"border-radius:0;", PAGE)
 
@@ -1371,7 +1374,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_closed_map_has_no_manual_left_shift_or_visible_box_edge(self):
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none;",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none;",
             PAGE,
         )
         self.assertIn(b"border-radius:0;", PAGE)
@@ -1380,7 +1383,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_radar_open_map_remains_unchanged_after_closed_map_fix(self):
         self.assertIn(
-            b".wall.radar-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
 
@@ -2144,7 +2147,7 @@ class OverHeadTests(unittest.TestCase):
     def test_mobile_main_view_compacts_route_map_and_metrics_without_scrolling(self):
         self.assertIn(b"grid-template-rows:minmax(0,1fr) auto;", PAGE)
         self.assertIn(b"grid-template-columns:repeat(2,minmax(0,1fr));", PAGE)
-        self.assertIn(b"height:calc(100% - 31px);", PAGE)
+        self.assertIn(b"height:calc(100% - var(--route-brand-height));", PAGE)
         self.assertIn(b".footer-credits {", PAGE)
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertNotIn(b"text-overflow:ellipsis;", mobile.split(b".location-backdrop", 1)[0])
@@ -2169,11 +2172,11 @@ class OverHeadTests(unittest.TestCase):
 
     def test_desktop_radar_geometry_rules_are_still_present_unchanged(self):
         self.assertIn(
-            b".wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map,.wall.settings-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
         self.assertIn(
-            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(77.25px,8.78vh,84.27px); left:auto; right:clamp(-100px,calc(4vw - 70px),8px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
+            b".wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }",
             PAGE,
         )
         self.assertIn(
@@ -2199,11 +2202,11 @@ class OverHeadTests(unittest.TestCase):
     def test_desktop_layout_remains_outside_mobile_fill_fix(self):
         # Desktop remains a full-width panel with its responsive radar/map layout.
         self.assertIn(
-            b"main { position:relative; z-index:1; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:1fr; overflow:visible;",
+            b"main { position:relative; z-index:1; min-width:0; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); overflow:visible;",
             PAGE,
         )
         self.assertIn(
-            b".information { position:relative; z-index:2; min-width:0; padding:clamp(26px,4vw,76px); display:flex; flex-direction:column; justify-content:space-between; }",
+            b".information { position:relative; z-index:2; min-width:0; min-height:0; padding:clamp(24px,3vw,58px); display:flex; flex-direction:column; justify-content:space-between; }",
             PAGE,
         )
 
@@ -2312,7 +2315,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"left:3%;", mobile)
         self.assertIn(b"right:3%;", mobile)
         self.assertIn(b"width:94%;", mobile)
-        self.assertIn(b"top:31px;", mobile)
+        self.assertIn(b"top:var(--route-brand-height);", mobile)
 
     def test_mobile_flight_heading_reserves_space_for_identity(self):
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
@@ -2320,11 +2323,11 @@ class OverHeadTests(unittest.TestCase):
 
     def test_desktop_airline_brand_and_map_sizes_remain_unchanged(self):
         self.assertIn(
-            b".route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%); width:100%; height:clamp(92px,10.5vh,108px);",
+            b".route-brand { position:absolute; top:clamp(22px,2.4vh,30px); left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px);",
             PAGE,
         )
         self.assertIn(
-            b".wall.radar-open .route-map,.wall.settings-open .route-map { width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
+            b".wall.radar-open .route-map,.wall.settings-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }",
             PAGE,
         )
 
@@ -2603,6 +2606,8 @@ class ProviderFailoverTests(unittest.TestCase):
      overhead._provider_request_windows.clear()
      overhead._provider_empty_counts.clear()
      overhead._provider_retry_until.clear(); overhead._provider_backoff.clear(); overhead._provider_request_counts.clear();overhead._provider_last_status.clear();overhead._provider_last_attempt_at.clear();overhead._provider_last_success_at.clear();overhead._last_successful_aircraft_provider='';overhead._last_provider_switch_reason=''
+     overhead._provider_category_retry_until.clear(); overhead._provider_category_status.clear(); overhead._provider_failure_events.clear()
+     overhead._active_aircraft_provider=''; overhead._last_attempted_aircraft_provider=''; overhead._last_attempted_aircraft_category=''
  def test_normal(self):
   urls=[]
   def request(req,timeout=8): urls.append(req.full_url);return _FailoverResponse({'ac':[{'hex':'a','lat':51,'lon':0,'seen_pos':0}]})
@@ -2687,6 +2692,94 @@ class ProviderFailoverTests(unittest.TestCase):
   with patch.object(overhead.urllib.request,'urlopen',return_value=_FailoverResponse({'ac':[{'hex':'406b82','flight':'BAW283','lat':51.5,'lon':-3.3,'seen_pos':0}]})) as call:
    plane,callsign=monitor.fetch_tracked_aircraft(['BAW283'])
    self.assertEqual(callsign,'BAW283');self.assertIn('opendata.adsb.fi',call.call_args[0][0].full_url)
+ def test_targeted_http_400_does_not_disable_geographic_acquisition(self):
+    urls=[]
+    def request(req,timeout=8):
+     urls.append(req.full_url)
+     if 'adsb.fi' in req.full_url and '/api/v3/callsign/' in req.full_url:
+        raise urllib.error.HTTPError(req.full_url,400,'bad request',{},None)
+     if '/v2/callsign/' in req.full_url:
+        return _FailoverResponse({'ac':[]})
+     return _FailoverResponse({'ac':[{'hex':'a1b2c3','flight':'TEST1','lat':51,'lon':0,'seen_pos':0}]})
+    with patch.object(overhead.urllib.request,'urlopen',side_effect=request):
+     overhead.fetch_provider_aircraft('/v2/callsign/PRIVATE123')
+     result=overhead.fetch_aircraft(overhead.Settings())
+    self.assertTrue(result)
+    self.assertTrue(any('/v2/point/' in url for url in urls))
+    self.assertNotIn('ADSB.fi',overhead._provider_retry_until)
+    events=overhead.aircraft_provider_status()['_meta']['recent_events']
+    self.assertTrue(any(event['failure_class']=='request_rejected' and event['request_category']=='callsign' for event in events))
+    self.assertNotIn('PRIVATE123',json.dumps(overhead.aircraft_provider_status()))
+    self.assertNotIn('api/v3/callsign',json.dumps(overhead.aircraft_provider_status()))
+ def test_geographic_http_400_is_request_scoped(self):
+    urls=[]
+    def request(req,timeout=8):
+     urls.append(req.full_url)
+     if 'adsb.lol' in req.full_url:
+        raise urllib.error.HTTPError(req.full_url,400,'bad request',{},None)
+     return _FailoverResponse({'ac':[{'hex':'abc123','lat':51,'lon':0,'seen_pos':0}]})
+    with patch.object(overhead.urllib.request,'urlopen',side_effect=request):
+     self.assertTrue(overhead.fetch_aircraft(overhead.Settings()))
+    self.assertEqual(overhead._provider_retry_until, {})
+    self.assertEqual(overhead._provider_category_status[('ADSB.lol','geographic')],'HTTP 400')
+    self.assertIn('opendata.adsb.fi',urls[1])
+ def test_adsb_fi_target_400_does_not_block_radar_after_lol_transport_error(self):
+    calls=[]
+    def request(req,timeout=8):
+     calls.append(req.full_url)
+     if '/v2/callsign/' in req.full_url:
+        raise urllib.error.URLError('offline')
+     if '/api/v3/callsign/' in req.full_url:
+        raise urllib.error.HTTPError(req.full_url,400,'bad request',{},None)
+     if 'adsb.lol' in req.full_url:
+        raise urllib.error.URLError('offline')
+     return _FailoverResponse({'ac':[{'hex':'abc123','lat':51,'lon':0,'seen_pos':0}]})
+    with patch.object(overhead.urllib.request,'urlopen',side_effect=request):
+     with self.assertRaises(OSError):
+        overhead.fetch_provider_aircraft('/v2/callsign/SECRET')
+     records=overhead.fetch_aircraft(overhead.Settings())
+    self.assertTrue(records)
+    self.assertTrue(any('/api/v3/lat/' in url for url in calls))
+    self.assertIn('ADSB.lol',overhead._provider_retry_until)
+    self.assertNotIn('ADSB.fi',overhead._provider_retry_until)
+ def test_urlerror_and_other_provider_cooldown_are_isolated_and_diagnosed(self):
+    overhead._provider_retry_until['ADSB.fi']=overhead.time.monotonic()+300
+    with patch.object(overhead.urllib.request,'urlopen',side_effect=urllib.error.URLError('offline')) as request:
+     with self.assertRaises(OSError):
+        overhead.fetch_aircraft(overhead.Settings())
+    self.assertEqual(request.call_count,1)
+    events=overhead.aircraft_provider_status()['_meta']['recent_events']
+    self.assertEqual(events[-1]['failure_class'],'transport_error')
+    self.assertEqual(events[-1]['cooldown_scope'],'provider')
+    self.assertIsNone(overhead.aircraft_provider_status()['_meta']['active_provider'])
+    self.assertEqual(overhead.aircraft_provider_status()['_meta']['last_attempted_provider'],'ADSB.lol')
+ def test_category_cooldown_recovers_and_sets_active_provider(self):
+    overhead._provider_category_retry_until[('ADSB.lol','callsign')]=overhead.time.monotonic()+30
+    with patch.object(overhead.urllib.request,'urlopen',return_value=_FailoverResponse({'ac':[]})):
+     overhead.fetch_aircraft(overhead.Settings())
+    status=overhead.aircraft_provider_status()
+    self.assertEqual(status['_meta']['active_provider'],'ADSB.lol')
+    self.assertEqual(status['ADSB.lol']['request_category_retry_in_seconds']['callsign'],30)
+    self.assertEqual(status['ADSB.lol']['request_category_retry_in_seconds']['geographic'],0)
+ def test_failure_diagnostics_are_bounded_and_do_not_contain_request_data(self):
+    for _ in range(overhead.PROVIDER_FAILURE_EVENT_LIMIT+3):
+     overhead._record_request_failure('ADSB.lol','targeted',urllib.error.HTTPError('https://secret.invalid/ABC123',400,'bad',{},None))
+    status=json.dumps(overhead.aircraft_provider_status())
+    self.assertEqual(len(overhead._provider_failure_events),overhead.PROVIDER_FAILURE_EVENT_LIMIT)
+    self.assertNotIn('ABC123',status)
+    self.assertNotIn('secret.invalid',status)
+ def test_adsb_fi_v3_url_translation(self):
+    base=dict(overhead.AIRCRAFT_PROVIDERS)['ADSB.fi']
+    self.assertEqual(overhead._provider_url('ADSB.fi',base,'/v2/point/51.5/-3.3/25'),base+'/api/v3/lat/51.5/lon/-3.3/dist/25')
+    self.assertEqual(overhead._provider_url('ADSB.fi',base,'/v2/hex/406b82'),base+'/api/v3/hex/406b82')
+    self.assertEqual(overhead._provider_url('ADSB.fi',base,'/v2/callsign/BAW283'),base+'/api/v3/callsign/BAW283')
+ def test_genuine_403_and_429_remain_provider_wide(self):
+    for code in (403,429):
+     self.setUp()
+     error=urllib.error.HTTPError('https://provider.invalid/',code,'restricted',{},None)
+     overhead._record_request_failure('ADSB.lol','callsign',error)
+     self.assertGreater(overhead._provider_retry_until['ADSB.lol'],overhead.time.monotonic())
+     self.assertNotIn(('ADSB.lol','callsign'),overhead._provider_category_retry_until)
  def test_lease(self):
   lease=monitor.ActiveMonitorLease();self.assertFalse(lease.active());lease.touch();self.assertTrue(lease.active());lease.last_seen-=15;self.assertFalse(lease.active())
 
@@ -2695,6 +2788,8 @@ class ProviderUIRegressionTests(unittest.TestCase):
     overhead._provider_request_windows.clear()
     overhead._provider_empty_counts.clear()
     overhead._provider_retry_until.clear();overhead._provider_backoff.clear();overhead._provider_request_counts.clear();overhead._provider_last_status.clear();overhead._provider_last_attempt_at.clear();overhead._provider_last_success_at.clear();overhead._last_successful_aircraft_provider='';overhead._last_provider_switch_reason=''
+    overhead._provider_category_retry_until.clear(); overhead._provider_category_status.clear(); overhead._provider_failure_events.clear()
+    overhead._active_aircraft_provider=''; overhead._last_attempted_aircraft_provider=''; overhead._last_attempted_aircraft_category=''
  def test_429_then_fallback_returns_live(self):
     error=urllib.error.HTTPError('https://api.adsb.lol/',429,'limited',{'x-ratelimit-remaining':'0','x-ratelimit-reset':'34300'},None)
     response=_UIResponse({'ac':[{'hex':'abc123','lat':51,'lon':0,'seen_pos':0}]})
@@ -2812,6 +2907,10 @@ class VisitorSessionTests(unittest.TestCase):
         self.assertNotIn("Python", headers.get("server", ""))
 
     def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
+        from version import APP_VERSION as AUTHORITATIVE_VERSION
+
+        self.assertEqual(AUTHORITATIVE_VERSION, "0.1.1")
+        self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
         provider_calls = []
         with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
             for path in ("/about", "/about/", "/LICENSE"):
@@ -2832,9 +2931,13 @@ class VisitorSessionTests(unittest.TestCase):
         self.assertEqual(self.sessions.sessions, {})
 
     def test_live_footer_links_to_about_and_uses_authoritative_version(self):
+        from version import APP_VERSION as AUTHORITATIVE_VERSION
+
         footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
         self.assertIn(b'href="/about">ABOUT</a>', footer)
-        self.assertIn(f"Over-Head v{monitor.APP_VERSION}".encode(), footer)
+        self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
+        self.assertIn(b"Over-Head v0.1.1", footer)
+        self.assertIn(f"Over-Head v{AUTHORITATIVE_VERSION}".encode(), footer)
         self.assertEqual(PAGE.count(b"Over-Head v"), 1)
 
     def test_snapshot_restart_reconciliation_stays_inside_archive_root(self):

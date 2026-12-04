@@ -942,7 +942,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
                         box = page.locator(selector).bounding_box()
                         self.assertLessEqual(box["y"] + box["height"], status_box["y"])
                     links = page.locator("footer a")
-                    self.assertEqual(links.count(), 11)
+                    self.assertEqual(links.count(), 12)
                     for link in links.all():
                         link.scroll_into_view_if_needed()
                         self.assertTrue(link.evaluate("e => {const b=e.getBoundingClientRect(); return b.left>=0 && b.right<=innerWidth && !!e.href && e.getClientRects().length>0;}"))
@@ -1004,14 +1004,20 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     # Compare rendered CSS pixels, avoiding a 1/64px layout-rounding failure.
                     self.assertLessEqual(round(bounds["x"] + bounds["width"]), round(wall_bounds["x"] + wall_bounds["width"]) + 1)
                 map_width = page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width")
-                if width > 700:
+                if width > 950:
                     radar_open = page.locator("#wall").evaluate("element => element.classList.contains('radar-open')")
-                    expected_map_width = (
-                        max(567.6, min(width * 0.3828, 739.2))
-                        if radar_open
-                        else max(900, min(width * 0.64, 1220))
-                    )
-                    self.assertAlmostEqual(map_width, expected_map_width, delta=1)
+                    if page.locator("#route-map").is_visible():
+                        map_box = page.locator("#route-map").bounding_box()
+                        main_box = page.locator("main").bounding_box()
+                        self.assertGreater(map_width, 0)
+                        self.assertLessEqual(map_box["x"], main_box["x"] + main_box["width"])
+                        self.assertLessEqual(map_box["x"] + map_box["width"], main_box["x"] + main_box["width"] + 1)
+                        expected_map_width = (
+                            min(max(567.6, min(width * 0.3828, 739.2)), main_box["width"])
+                            if radar_open
+                            else min(max(900, min(width * 0.64, 1220)), main_box["width"])
+                        )
+                        self.assertAlmostEqual(map_width, expected_map_width, delta=1)
                 self.assertIn(page.locator("#mode").text_content(), {"Live", "Cached observations"})
                 page.screenshot(path=str(screenshot_dir / "populated.png"), full_page=False)
                 self.assertEqual(self.page_errors, [])
@@ -1103,7 +1109,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 panel = layout["radar"] if layout["radarOpen"] else layout["main"]
                 self.assertGreater(panel["height"], 0, (width, view, layout))
                 self.assertGreater(layout["status"]["height"], 0, (width, view, layout))
-                self.assertGreaterEqual(layout["status"]["y"], panel["bottom"] - 1, (width, view, layout))
+                if width > 950 and layout["radarOpen"]:
+                    self.assertGreaterEqual(layout["status"]["y"], panel["bottom"] - 1, (width, view, layout))
+                else:
+                    self.assertGreaterEqual(layout["status"]["y"], panel["y"], (width, view, layout))
                 self.assertLessEqual(layout["status"]["bottom"], layout["footer"]["y"] + 1, (width, view, layout))
                 artifact = self.ARTIFACT_ROOT / "timestamp-layout" / str(width) / f"{view}.png"
                 artifact.parent.mkdir(parents=True, exist_ok=True)
@@ -1118,7 +1127,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
                   const panel=document.querySelector('#wall').classList.contains('radar-open')?radar:main;
                   return {status:status.toJSON(),panel:panel.toJSON(),footer:footer.toJSON()};
                 }""")
-                self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["bottom"] - 1, (width, view, resized))
+                if width > 950 and layout["radarOpen"]:
+                    self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["bottom"] - 1, (width, view, resized))
+                else:
+                    self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["y"], (width, view, resized))
                 self.assertLessEqual(resized["status"]["bottom"], resized["footer"]["y"] + 1, (width, view, resized))
                 self.assertEqual(self.page_errors, [])
 
@@ -1469,6 +1481,142 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.assertLessEqual(fitted["textHeight"], fitted["availableHeight"] + 1)
                 page.screenshot(path=str(artifact_root / f"{label}-capital.png"), full_page=False)
         self.assertEqual(self.page_errors, [])
+
+    def test_display_consistency_at_1920x868_and_mobile_footer(self) -> None:
+        page = self.new_page(1920, 868)
+        session = next(item for item in self.sessions.sessions.values() if item.state is self.state)
+        with self.sessions.lock:
+            session.refresh_reasons.clear()
+            session.refresh_requested_at = None
+            session.last_fetch_at = time.monotonic() + 600
+            self.sessions.next_acquisition_at = time.monotonic() + 600
+
+        def publish(airline: str, aircraft_id: str, logo: bytes | None, mode: str = "live",
+                    position_state: str = "reported") -> None:
+            logo_available = logo is not None
+            with self.state.lock:
+                self.state.logo = logo or b""
+                self.state.logo_type = "image/svg+xml"
+                self.state.position_aircraft_id = aircraft_id
+                self.state.position_observed_at_monotonic = time.monotonic()
+                self.state.payload.update({
+                    "mode": mode, "position_state": position_state,
+                    "aircraft_id": aircraft_id, "callsign": aircraft_id,
+                    "registration": "EI-TEST" if "Aer Lingus" in airline else "EI-TEST2",
+                    "flight_details": "EI-TEST" if "Aer Lingus" in airline else "EI-TEST2",
+                    "airline_name": airline, "logo_available": logo_available,
+                    "logo_revision": aircraft_id if logo_available else "",
+                    "aircraft_latitude": 51.6, "aircraft_longitude": -0.1,
+                    "distance_nm": 12.3, "altitude": 18000, "speed": 245,
+                    "vertical_rate": -320, "track": 90,
+                    "origin": "DUB", "destination": "LHR", "route": "DUB to LHR",
+                    "origin_latitude": 53.4213, "origin_longitude": -6.2701,
+                    "destination_latitude": 51.47, "destination_longitude": -0.4543,
+                    "aircraft_photo_available": True,
+                    "aircraft_photo_revision": "fixture-photo-1",
+                    "metric_history_observations": [
+                        {"altitude": 17500, "speed": 240, "vertical_rate": -200, "distance_nm": 14.0},
+                        {"altitude": 17000, "speed": 235, "vertical_rate": -100, "distance_nm": 16.0},
+                        {"altitude": 16500, "speed": 230, "vertical_rate": 0, "distance_nm": 18.0},
+                    ],
+                    "metric_history": {
+                        "30": {"altitude": 17500, "speed": 240, "vertical_rate": -200, "distance_nm": 14.0},
+                        "60": {"altitude": 17000, "speed": 235, "vertical_rate": -100, "distance_nm": 16.0},
+                        "90": {"altitude": 16500, "speed": 230, "vertical_rate": 0, "distance_nm": 18.0},
+                    },
+                })
+            page.evaluate("update()")
+            if logo_available:
+                page.locator("#operator-logo").wait_for(state="visible")
+                page.wait_for_function("document.querySelector('#operator-logo').complete && document.querySelector('#operator-logo').naturalWidth > 0")
+            else:
+                self.wait_for_text(page, "#route-brand-name", lambda text: text == airline)
+
+        # A local graphical mark keeps the logo path deterministic and offline.
+        svg_logo = b'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" rx="8" fill="#ffd400"/><text x="120" y="54" text-anchor="middle" font-size="42" font-weight="700" fill="#073590">RYANAIR</text></svg>'
+        publish("Aer Lingus Regional", "EI001", None)
+        aerlingus_brand = page.locator("#route-brand").bounding_box()
+        aerlingus_text = page.locator("#route-brand-name").bounding_box()
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-aerlingus-text.png"), full_page=False)
+
+        # Provider unavailable with last-known position, then provider recovery to live.
+        with self.state.lock:
+            self.state.payload.update({
+                "mode": "provider_unavailable", "position_state": "last_known",
+                "acquisition_outcome": "provider_unavailable",
+                "acquisition_status": "ready", "tracking_acquisition_outcome": "",
+            })
+        page.evaluate("update()")
+        self.wait_for_text(page, "#footer-status", lambda text: text == "Aircraft updates temporarily unavailable")
+        notification_unavailable = page.locator("#footer-status").bounding_box()
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-provider-unavailable.png"), full_page=False)
+        with self.state.lock:
+            self.state.position_observed_at_monotonic = time.monotonic()
+            self.state.payload.update({"mode": "live", "position_state": "reported", "acquisition_outcome": ""})
+        publish("Aer Lingus Regional", "EI001", None)
+        self.assertEqual(page.locator("#footer-status").text_content(), "Position reported 0s ago")
+        self.assertFalse(page.locator("#wall").evaluate("element => element.classList.contains('position-last-known')"))
+
+        publish("Ryanair", "FR002", svg_logo)
+        ryanair_brand = page.locator("#route-brand").bounding_box()
+        self.assertAlmostEqual(aerlingus_brand["y"], ryanair_brand["y"], delta=1)
+        self.assertAlmostEqual(aerlingus_brand["height"], ryanair_brand["height"], delta=1)
+        self.assertLessEqual(aerlingus_text["y"] + aerlingus_text["height"], aerlingus_brand["y"] + aerlingus_brand["height"])
+        ryanair_logo = page.locator("#operator-logo").bounding_box()
+        self.assertAlmostEqual(aerlingus_text["y"] + aerlingus_text["height"] / 2,
+                       ryanair_logo["y"] + ryanair_logo["height"] / 2, delta=16)
+
+        history = page.evaluate("""() => {
+          const ids=['altitude','speed','vertical','distance'];
+          return Object.fromEntries(ids.map(id=>[id,{
+            card:(()=>{const r=document.querySelector('#'+id+'-history-90').closest('.metric').getBoundingClientRect();return {top:r.top,bottom:r.bottom}})(),
+            ages:[30,60,90].map(age=>{const e=document.querySelector('#'+id+'-history-'+age);const r=e.getBoundingClientRect();return {age:e.previousElementSibling.textContent,text:e.textContent,top:r.top,bottom:r.bottom,visible:r.height>0&&r.bottom<=innerHeight}})
+          }]));
+        }""")
+        for column, details in history.items():
+            self.assertEqual([row["age"] for row in details["ages"]], ["30s", "60s", "90s"], column)
+            self.assertTrue(all(row["visible"] for row in details["ages"]), (column, details))
+            self.assertLessEqual(details["ages"][2]["bottom"], details["card"]["bottom"])
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-ryanair-live-history.png"), full_page=False)
+
+        map_geometry = page.locator("#route-map").evaluate("""element => {
+          const r=element.getBoundingClientRect(), main=document.querySelector('main').getBoundingClientRect();
+          const mask=getComputedStyle(element).maskImage;
+          const parsed=[...mask.matchAll(/rgba\\(0, 0, 0, ([\\d.]+)\\) ([\\d.]+)%/g)].map(m=>({alpha:Number(m[1]),position:Number(m[2])}));
+                    return {x:r.x,right:r.right,width:r.width,height:r.height,mainX:main.x,mainRight:main.right,mask,parsed,radarOpen:document.querySelector('#wall').classList.contains('radar-open')};
+        }""")
+        self.assertGreater(map_geometry["x"], map_geometry["mainX"] + 50)
+        expected_width = max(567.6, min(1920 * 0.3828, 739.2)) if map_geometry["radarOpen"] else 1220
+        self.assertAlmostEqual(map_geometry["width"], expected_width, delta=1)
+        self.assertLessEqual(map_geometry["right"], map_geometry["mainRight"] + 1)
+        horizontal_mask = map_geometry["mask"].split(", linear-gradient", 1)[0]
+        self.assertIn("0.42) 29%", horizontal_mask)
+        self.assertIn("0.72) 90%", horizontal_mask)
+        self.assertGreater(notification_unavailable["x"], 1100)
+        notification_right = notification_unavailable["x"] + notification_unavailable["width"]
+        content_box = page.locator(".content").bounding_box()
+        self.assertLessEqual(notification_right, content_box["x"] + content_box["width"])
+
+        # Trigger map/photo cycling with the deterministic local photo fixture.
+        self.state.aircraft_photo = svg_logo
+        self.state.aircraft_photo_type = "image/svg+xml"
+        page.evaluate("update()")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_geometry["width"])
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-ryanair-map.png"), full_page=False)
+        self.assertEqual(self.external_requests, [])
+
+        for width, height in ((390, 844), (320, 568)):
+            mobile = self.new_page(width, height)
+            footer = mobile.locator("footer")
+            about = mobile.locator(".footer-about").bounding_box()
+            version = mobile.locator(".app-version").bounding_box()
+            self.assertAlmostEqual(about["y"], version["y"], delta=1)
+            self.assertAlmostEqual(about["height"], version["height"], delta=1)
+            self.assertLess(about["x"] + about["width"], version["x"])
+            self.assertLessEqual(footer.evaluate("element => element.scrollWidth"), width)
+            mobile.screenshot(path=str(self.ARTIFACT_ROOT / f"mobile-footer-{width}.png"), full_page=True)
+            self.assertEqual(self.external_requests, [])
 
     def test_map_photo_rotation_identity_reset_missing_photo_and_responsive_area(self) -> None:
         svg_photo = b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect width="400" height="200" fill="#14ecff"/><path d="M0 180L180 20 400 160" fill="none" stroke="#02050a" stroke-width="12"/></svg>'

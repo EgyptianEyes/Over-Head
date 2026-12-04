@@ -84,10 +84,16 @@ _provider_last_success_at: dict[str, float] = {}
 _last_successful_aircraft_provider = ""
 _last_provider_switch_reason = ""
 _provider_request_windows: dict[str, list[float]] = {}
+_provider_category_retry_until: dict[tuple[str, str], float] = {}
+_provider_category_status: dict[tuple[str, str], str] = {}
+_provider_failure_events: list[dict[str, object]] = []
+PROVIDER_FAILURE_EVENT_LIMIT = 20
 PROVIDER_REQUESTS_PER_MINUTE = 30
 AGGREGATE_REQUESTS_PER_MINUTE = 30
 EMPTY_PRIMARY_VERIFY_EVERY = 3
 _active_aircraft_provider = ""
+_last_attempted_aircraft_provider = ""
+_last_attempted_aircraft_category = ""
 _last_aircraft_observation: float | None = None
 _provider_empty_counts: dict[str, int] = {}
 _provider_last_counts: dict[str, dict[str, int]] = {}
@@ -145,11 +151,76 @@ def _pause_provider(name: str, error: Exception) -> None:
     retry = _retry_after_seconds(headers.get("Retry-After") if headers else None)
     if retry is None and headers and headers.get("x-ratelimit-remaining") == "0":
         retry = _retry_after_seconds(headers.get("x-ratelimit-reset"))
-    minimum = 300.0 if status == 403 else 30.0
+    minimum = 300.0 if status in {401, 403} else 30.0
     delay = max(minimum, retry if retry is not None else _provider_backoff.get(name, minimum))
     _provider_retry_until[name] = time.monotonic() + delay
     _provider_backoff[name] = min(3600.0, max(minimum * 2.0, delay * 2.0))
     _provider_last_status[name] = "429" if status == 429 else f"HTTP {status}" if status is not None else type(error).__name__
+
+
+def _record_provider_event(event: str, name: str, category: str, failure_class: str,
+                           status: str, cooldown_scope: str, cooldown_seconds: float = 0.0) -> None:
+    """Keep a bounded, identifier-free history of provider transitions."""
+    _provider_failure_events.append({
+        "event": event,
+        "provider": name,
+        "request_category": category,
+        "failure_class": failure_class,
+        "status": status,
+        "cooldown_scope": cooldown_scope,
+        "cooldown_seconds": round(max(0.0, cooldown_seconds)),
+        "at": time.time(),
+    })
+    del _provider_failure_events[:-PROVIDER_FAILURE_EVENT_LIMIT]
+
+
+def _record_request_failure(name: str, category: str, error: Exception) -> None:
+    """Apply provider-wide protection only to failures that implicate the provider."""
+    status_code = getattr(error, "code", None)
+    if isinstance(error, urllib.error.HTTPError):
+        provider_wide = status_code in {401, 403, 429} or (status_code is not None and status_code >= 500)
+        failure_class = "http_restriction" if status_code in {401, 403} else "rate_limit" if status_code == 429 else "service_error" if status_code and status_code >= 500 else "request_rejected"
+        status = "429" if status_code == 429 else f"HTTP {status_code}"
+    elif isinstance(error, (ValueError, json.JSONDecodeError)):
+        provider_wide = False
+        failure_class = "invalid_response"
+        status = failure_class
+    else:
+        provider_wide = True
+        failure_class = "transport_error"
+        status = type(error).__name__
+
+    if provider_wide:
+        _pause_provider(name, error)
+        retry_until = _provider_retry_until.get(name, 0.0)
+        cooldown_scope = "provider"
+        retry_seconds = max(0.0, retry_until - time.monotonic())
+        _provider_last_status[name] = status
+    else:
+        now = time.monotonic()
+        key = (name, category)
+        current_delay = max(30.0, _provider_category_retry_until.get(key, 0.0) - now)
+        retry_seconds = min(3600.0, current_delay)
+        _provider_category_retry_until[key] = now + retry_seconds
+        _provider_category_status[key] = status
+        _provider_last_status[name] = status
+        cooldown_scope = "request_category"
+    _record_provider_event("failure", name, category, failure_class, status, cooldown_scope, retry_seconds)
+
+
+def _record_provider_success(name: str, category: str) -> None:
+    key = (name, category)
+    category_failed = _provider_category_status.get(key, "") not in {"", "OK"}
+    provider_failed = _provider_retry_until.get(name, 0.0) > 0.0
+    if category_failed or provider_failed:
+        _record_provider_event("recovered", name, category, "recovered", "OK", "none")
+    _provider_category_retry_until.pop(key, None)
+    _provider_category_status[key] = "OK"
+    _provider_retry_until.pop(name, None)
+    _provider_backoff.pop(name, None)
+    _provider_last_status[name] = "OK"
+    global _active_aircraft_provider
+    _active_aircraft_provider = name
 
 
 def aircraft_provider_status() -> dict[str, dict[str, object]]:
@@ -165,6 +236,10 @@ def aircraft_provider_status() -> dict[str, dict[str, object]]:
             "last_success_at": _provider_last_success_at.get(name),
             "last_successful_provider": name == _last_successful_aircraft_provider,
             "budget_retry_in_seconds": round(_request_budget_wait(name, now), 2),
+            "request_category_retry_in_seconds": {
+                category: round(max(0.0, _provider_category_retry_until.get((name, category), 0.0) - now))
+                for category in ("geographic", "hex", "callsign")
+            },
         }
         for name, _ in AIRCRAFT_PROVIDERS
     }
@@ -172,6 +247,9 @@ def aircraft_provider_status() -> dict[str, dict[str, object]]:
         "last_successful_provider": _last_successful_aircraft_provider or None,
         "last_provider_switch_reason": _last_provider_switch_reason or None,
         "active_provider": _active_aircraft_provider or None,
+        "last_attempted_provider": _last_attempted_aircraft_provider or None,
+        "last_attempted_category": _last_attempted_aircraft_category or None,
+        "recent_events": [dict(event) for event in _provider_failure_events],
         "last_observation_at": _last_aircraft_observation,
         "position_age_seconds": max(0.0, time.time() - _last_aircraft_observation) if _last_aircraft_observation is not None else None,
         "aggregate_requests_per_minute": AGGREGATE_REQUESTS_PER_MINUTE,
@@ -195,7 +273,8 @@ def _provider_url(name: str, base: str, path: str) -> str:
 
 def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
     """Try primary, then independent fallback; one request per eligible provider."""
-    global _last_successful_aircraft_provider, _last_provider_switch_reason, _active_aircraft_provider, _last_aircraft_observation
+    global _last_successful_aircraft_provider, _last_provider_switch_reason, _active_aircraft_provider
+    global _last_attempted_aircraft_provider, _last_attempted_aircraft_category, _last_aircraft_observation
     with _aircraft_request_lock:
         wait_times = []
         last_error: Exception | None = None
@@ -207,14 +286,17 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
         stale_response = False
         target_kind, _, target = path.removeprefix("/v2/").partition("/")
         targeted = target_kind in {"hex", "callsign"}
+        category = target_kind if targeted else "geographic"
         for name, base in AIRCRAFT_PROVIDERS:
             now = time.monotonic()
-            remaining = max(_provider_retry_until.get(name, 0.0) - now, _request_budget_wait(name, now))
+            category_retry = _provider_category_retry_until.get((name, category), 0.0)
+            remaining = max(_provider_retry_until.get(name, 0.0) - now, category_retry - now, _request_budget_wait(name, now))
             if remaining > 0:
                 wait_times.append(remaining)
                 continue
             request = urllib.request.Request(_provider_url(name, base, path), headers={"User-Agent": "Over-Head/0.2 (+personal wall display)"})
-            _active_aircraft_provider = name
+            _last_attempted_aircraft_provider = name
+            _last_attempted_aircraft_category = category
             for key in (name, "_aggregate"):
                 _provider_request_windows[key] = [stamp for stamp in _provider_request_windows.get(key, []) if now - stamp < 60] + [now]
             _provider_request_counts[name] = _provider_request_counts.get(name, 0) + 1
@@ -247,7 +329,7 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
                     _provider_last_status[name] = "invalid positions" if invalid_response else "stale positions"
                     _last_provider_switch_reason = f"{name} returned {'invalid' if invalid_response else 'stale'} positions"
                     if invalid_response:
-                        _pause_provider(name, ValueError(f"Invalid {name} aircraft positions"))
+                        _record_request_failure(name, category, ValueError("Invalid aircraft positions"))
                     continue
                 if targeted:
                     if target_kind == "callsign" and len({record.get("hex") for record in records}) > 1:
@@ -265,6 +347,7 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
                         _provider_last_status[name] = "empty"
                         _provider_last_success_at[name] = time.time()
                         _last_successful_aircraft_provider = name
+                        _record_provider_success(name, category)
                         return []
                     if name == AIRCRAFT_PROVIDERS[0][0]:
                         _provider_last_status[name] = "empty; verifying fallback"
@@ -275,9 +358,7 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
                 elif records:
                     _provider_empty_counts[name] = 0
                 usable_response = True
-                _provider_retry_until.pop(name, None)
-                _provider_backoff.pop(name, None)
-                _provider_last_status[name] = "OK"
+                _record_provider_success(name, category)
                 previous_provider = _last_successful_aircraft_provider
                 _provider_last_success_at[name] = time.time()
                 _last_successful_aircraft_provider = name
@@ -296,17 +377,12 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 _last_provider_switch_reason = f"{name} returned HTTP {exc.code}"
-                if exc.code in {403, 429}:
-                    _pause_provider(name, exc)
-                elif exc.code >= 500:
-                    _pause_provider(name, exc)
-                else:
-                    _pause_provider(name, exc)
+                _record_request_failure(name, category, exc)
                 exc.close()
             except (OSError, ValueError, TimeoutError, json.JSONDecodeError) as exc:
                 last_error = exc
                 _last_provider_switch_reason = f"{name} failed: {type(exc).__name__}"
-                _pause_provider(name, exc)
+                _record_request_failure(name, category, exc)
         if usable_response:
             return best_records
         if valid_empty_response:
@@ -319,8 +395,19 @@ def fetch_provider_aircraft(path: str) -> list[dict[str, Any]]:
             raise AircraftPositionInvalid("Providers returned no valid aircraft positions") from last_error
         if stale_response:
             raise AircraftPositionStale("Providers returned only stale aircraft positions") from last_error
-        if wait_times or any(_provider_retry_until.get(n, 0) > time.monotonic() for n, _ in AIRCRAFT_PROVIDERS):
-            remaining = [max(0.0, _provider_retry_until.get(n, 0) - time.monotonic(), _request_budget_wait(n, time.monotonic())) for n, _ in AIRCRAFT_PROVIDERS]
+        if wait_times or any(
+            max(_provider_retry_until.get(n, 0), _provider_category_retry_until.get((n, category), 0)) > time.monotonic()
+            for n, _ in AIRCRAFT_PROVIDERS
+        ):
+            remaining = [
+                max(
+                    0.0,
+                    _provider_retry_until.get(n, 0) - time.monotonic(),
+                    _provider_category_retry_until.get((n, category), 0) - time.monotonic(),
+                    _request_budget_wait(n, time.monotonic()),
+                )
+                for n, _ in AIRCRAFT_PROVIDERS
+            ]
             statuses = [_provider_last_status.get(name, "") for name, _ in AIRCRAFT_PROVIDERS]
             retry_seconds = max(1.0, min(remaining))
             if all(_request_budget_wait(name, time.monotonic()) > 0 for name, _ in AIRCRAFT_PROVIDERS):

@@ -15,11 +15,16 @@ class Tests(unittest.TestCase):
   overhead._provider_retry_until.clear(); overhead._provider_backoff.clear(); overhead._provider_request_counts.clear();overhead._provider_last_status.clear()
   overhead._provider_request_windows.clear()
   overhead._provider_empty_counts.clear()
+  overhead._provider_category_retry_until.clear(); overhead._provider_category_status.clear(); overhead._provider_failure_events.clear()
+  overhead._active_aircraft_provider=''; overhead._last_attempted_aircraft_provider=''; overhead._last_attempted_aircraft_category=''
+  overhead._provider_category_retry_until.clear(); overhead._provider_category_status.clear(); overhead._provider_failure_events.clear()
+  overhead._active_aircraft_provider=''; overhead._last_attempted_aircraft_provider=''; overhead._last_attempted_aircraft_category=''
   overhead._provider_empty_counts.clear()
- def test_invalid_response_cools_provider(self):
+ def test_invalid_response_cools_only_request_category(self):
   with patch.object(overhead.urllib.request,'urlopen',side_effect=[Resp({'ac':'invalid'}),Resp({'ac':[]})]) as request:
    self.assertEqual(overhead.fetch_aircraft(overhead.Settings()),[])
-   self.assertGreater(overhead._provider_retry_until['ADSB.lol'],overhead.time.monotonic())
+   self.assertGreater(overhead._provider_category_retry_until[('ADSB.lol','geographic')],overhead.time.monotonic())
+   self.assertNotIn('ADSB.lol',overhead._provider_retry_until)
    self.assertEqual(request.call_count,2)
  def test_partially_valid_response_drops_invalid_positions(self):
   response=Resp({'ac':[
