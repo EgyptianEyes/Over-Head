@@ -1,18 +1,15 @@
 # Over-Head
 
-**Version 0.1.2 (development)** — provider resilience and presentation corrections.
+**Version 1.0.0 (stable)** — the first stable release of Over-Head.
 
-This development version isolates request-specific failures from provider-wide
-cooldowns, records bounded provider failure and recovery diagnostics, and keeps
-geographic and targeted aircraft requests within shared provider and aggregate
-budgets. The browser presentation now keeps airline branding in a stable card
-slot without changing map/photo placement, reserves room for metric-history
-rows, integrates operational status within the radar panel, and widens and
-symmetrically feathers the full-width mobile route map. Mobile footer controls
+This release includes provider resilience and bounded failure/recovery
+diagnostics, shared request budgets for geographic and targeted aircraft
+lookups, stable airline-brand placement, metric-history rows, integrated radar
+status, and a full-width feathered mobile route map. Mobile footer controls
 place About at the left and the application version at the right on a shared
-row. The technical acquisition and
-diagnostic details are described below; these changes do not imply a release or
-verify live provider availability or permitted request rates.
+row. The technical acquisition and diagnostic details are described below;
+this release does not imply live provider availability or permitted request
+rates.
 
 A wall-mounted live aircraft display for a standard monitor. Over-Head retrieves
 live aircraft primarily from ADSB.lol, with ADSB.fi available as a fallback,
