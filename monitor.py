@@ -2948,6 +2948,7 @@ PAGE = b"""<!doctype html>
         @media (min-width:701px) and (min-height:501px) {
             .route-brand { top:-50px; left:calc(50% + 30px); }
             .wall:not(.radar-open):not(.settings-open) .route-map { top:-145px; left:auto; right:clamp(-158px,calc(4vw - 136px),-50px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
+            .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 100px); }
         }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
@@ -3253,7 +3254,7 @@ PAGE = b"""<!doctype html>
         .footer-about { grid-area:about; display:block; justify-self:start; margin-top:0; line-height:1.2; }
         .app-version { grid-area:version; display:block; justify-self:end; margin-top:0; text-align:right; line-height:1.2; }
       .footer-credits { display:block; min-width:0; white-space:normal; }
-      .footer-credit-line-2::before,.footer-credit-line-3::before { content:none; }
+    .footer-credit-line-2::before { content:none; }
       .footer-attribution { white-space:normal; }
             .radar-panel #footer-status {
         position:static;
