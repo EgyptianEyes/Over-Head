@@ -2745,7 +2745,7 @@ PAGE = b"""<!doctype html>
     .aircraft-name { color:var(--white); font-size:clamp(17px,1.55vw,28px); font-weight:650; letter-spacing:.065em; }
     .route-visual { position:absolute; top:0; right:clamp(0px,1.2vw,22px); width:clamp(530px,29.7vw,575px); height:clamp(430px,51vh,460px); overflow:visible; z-index:3; pointer-events:none; }
     .wall.radar-open .route-visual,.wall.settings-open .route-visual { width:clamp(420px,25vw,520px); }
-    .route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px); display:flex; align-items:flex-start; justify-content:center; overflow:visible; pointer-events:none; z-index:1000; }
+    .route-brand { position:absolute; top:-30px; left:calc(50% + 30px); transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px); display:flex; align-items:flex-start; justify-content:center; overflow:visible; pointer-events:none; z-index:1000; }
     .route-brand-name { display:none; max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; color:var(--muted); font-size:clamp(34px,3.4vw,58px); font-weight:750; letter-spacing:.015em; line-height:1; text-align:center; }
     .route-brand-name.measuring { visibility:hidden; }
     .route-brand-logo { display:none; width:100%; height:100%; object-fit:contain; transform-origin:center; filter:brightness(1.35) saturate(1.22) contrast(1.06) drop-shadow(0 0 14px rgba(108,154,172,.20)); }
@@ -2945,7 +2945,7 @@ PAGE = b"""<!doctype html>
     .wall.settings-open .callsign { font-size:clamp(64px,7.2vw,138px); }
     .wall:not(.radar-open) .route-visual { width:clamp(650px,40vw,760px); }
     .wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
-    .wall:not(.radar-open):not(.settings-open) .route-map { top:clamp(95px,10.95vh,112px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
+    .wall:not(.radar-open):not(.settings-open) .route-map { top:55px; left:auto; right:clamp(-178px,calc(4vw - 156px),-70px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
     .zoom-button svg { width:1em; height:1em; display:block; overflow:visible; }
