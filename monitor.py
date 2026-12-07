@@ -2947,7 +2947,7 @@ PAGE = b"""<!doctype html>
     .wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
         @media (min-width:701px) and (min-height:501px) {
             .route-brand { top:-50px; left:calc(50% + 30px); }
-            .wall:not(.radar-open):not(.settings-open) .route-map { top:55px; left:auto; right:clamp(-178px,calc(4vw - 156px),-70px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
+            .wall:not(.radar-open):not(.settings-open) .route-map { top:-15px; left:auto; right:clamp(-78px,calc(4vw - 56px),30px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
             .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 60px); }
         }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
