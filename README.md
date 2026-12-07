@@ -1,14 +1,16 @@
 # Over-Head
 
-**Version 0.1.1** — provider resilience and presentation consistency improvements.
+**Version 0.1.2 (development)** — provider resilience and presentation corrections.
 
 This development version isolates request-specific failures from provider-wide
 cooldowns, records bounded provider failure and recovery diagnostics, and keeps
 geographic and targeted aircraft requests within shared provider and aggregate
 budgets. The browser presentation now keeps airline branding in a stable card
-slot, right-shifts and feathers the route map, reserves room for metric-history
-rows, gives provider-unavailable status a dedicated readable panel, and aligns
-mobile footer controls on a shared baseline. The technical acquisition and
+slot without changing map/photo placement, reserves room for metric-history
+rows, integrates operational status within the radar panel, and widens and
+symmetrically feathers the full-width mobile route map. Mobile footer controls
+place About at the left and the application version at the right on a shared
+row. The technical acquisition and
 diagnostic details are described below; these changes do not imply a release or
 verify live provider availability or permitted request rates.
 
@@ -39,10 +41,14 @@ The main display shows:
 
 Airline text and a loaded wordmark use the same fixed card-level brand slot, so
 the identity position does not move when the representation changes. The route
-map is shifted right in its desktop layouts and uses a deeper left-side horizontal
-feather than on the right. Metric cards reserve space for all 30-, 60- and
-90-second history rows. Provider-unavailable notices wrap in a dedicated panel,
-and the mobile About/version controls share a footer baseline.
+map remains in its established desktop position and retains its asymmetric
+horizontal feather. On mobile, the map frame uses the full route-visual width
+with a symmetric horizontal feather; the vertical feather and photo
+presentation are unchanged. Metric cards reserve space for all 30-, 60- and
+90-second history rows. Status appears as the radar panel's final row, beneath
+the tracking controls, rather than as an additional content row. On mobile,
+ABOUT appears at the left and the application version at the right on the same
+footer row.
 
 When a successful aircraft response contains no eligible current or retained
 selection, the status shows **Scanning** and the idle message rotates. A
@@ -54,6 +60,12 @@ inserts sample traffic during live operation.
 When a live response contains no eligible aircraft, commentary observation timing
 is skipped until an aircraft is selected. This prevents an `AttributeError` from
 interrupting live monitoring when no aircraft qualifies for display.
+
+Aircraft commentary's projected closest-pass countdown rounds remaining time up
+to five-second increments while above five seconds, then counts down individual
+seconds for the final five. It estimates a projected pass from aircraft
+observations; it is not an acquisition-eligibility or provider-response countdown
+and does not guarantee that an aircraft will be available.
 
 The browser tab remains branded and follows the displayed route:
 
@@ -83,9 +95,9 @@ returns to the Flight pane so the newly locked aircraft is visible immediately;
 the tracking lock itself remains active.
 
 The mobile footer is intentionally rendered as three compact acknowledgement
-groups with naturally wrapping links. Operational status has a dedicated readable,
-wrapping row above the credits, and About/version controls align on a shared
-baseline; short screens scroll vertically instead of clipping either row.
+groups with naturally wrapping links. ABOUT is on the left and the application
+version is on the right, sharing one horizontal row; short screens scroll
+vertically instead of clipping either row.
 
 ## Persistent flight tracking
 
@@ -437,9 +449,9 @@ When the radar is closed, the map uses the extra horizontal space without
 increasing its height, moves upward slightly, and uses a tighter vertical route
 fit. Its container edges are blended into the main panel so there is no visible
 partition between the aircraft data and the map.
-
-The airline wordmark sits in a clean cut-out above the route map and can cross
-the main panel border without clipping.
+Airline wordmarks and text fallbacks use the same fixed top overlay in the route
+visual. The overlay does not change the route map/photo frame or flight-card
+layout; long names fit within the shared branding slot.
 
 ## Header and display behaviour
 
@@ -563,9 +575,14 @@ visits, a visitor who pressed **REMEMBER** and then confirmed the location skips
 the chooser: the selected coordinates are restored from that browser's local
 storage. Visitors who did not opt in see the chooser again and must confirm
 their location. Remembered visitors can change their location at any time using
-**SELECT LOCATION** in Settings. Press **FORGET** in the chooser, or use
-**FORGET SAVED LOCATION** in Settings, to remove the saved coordinates and
-remembered preference; the next visit then requires confirmation again.
+**SELECT LOCATION** in Settings. Settings and Select Location have separate,
+permanently labelled **REMEMBER** and **FORGET** buttons. Remember is disabled
+when the selected valid location is already remembered; Forget is disabled when
+nothing is remembered. Disabled buttons are genuinely non-interactive and
+visibly greyed out. Selecting different valid coordinates enables Remember so
+they can replace the remembered location. The same state rules apply in both
+interfaces. Forget clears remembered coordinates and the opt-in preference, so
+they cannot be automatically restored; the next visit requires confirmation.
 
 Browser current location is requested only after the visitor explicitly presses
 **USE MY CURRENT LOCATION**; opening the chooser or restoring a remembered
@@ -581,12 +598,22 @@ tablet, portrait and short landscape viewports. You can:
 **USE MY CURRENT LOCATION** gently pulses as `LOCATING...` while the browser location
 request is in progress.
 
-The chooser's secondary button toggles between **REMEMBER** and **FORGET**.
-Press **REMEMBER** to opt in for this confirmation; neither the preference nor
-the coordinates are stored until **CONFIRM LOCATION** is pressed. Pressing
-**FORGET** clears any previously saved coordinates and preference immediately.
-Confirm remains the primary action. The chooser can still be closed without
-applying a pending change using its close button, the backdrop, or Escape.
+Press **REMEMBER** to save the currently selected valid coordinates and opt in
+to restoring that location in this browser; the active location is applied
+separately with **CONFIRM LOCATION**. Press **FORGET** to clear the saved
+coordinates and preference. Confirm remains the primary action. The chooser can
+still be closed without applying a pending location change using its close
+button, the backdrop, or Escape.
+
+When a returning visitor has a valid, previously confirmed location retained in
+the browser (including its local confirmation marker), and no remembered
+location, the chooser can continue with that location after 30 seconds of
+inactivity. A warning appears during the final 10 seconds; its **STAY HERE** button
+stays in the chooser and cancels continuation. Manual interaction or a location
+edit cancels the automatic action. Blank, invalid and forgotten locations never
+qualify, and continuation never invokes browser geolocation. These rules do not
+override the Remember/Forget privacy controls: only explicitly retained,
+confirmed browser-local state is eligible for later restoration or continuation.
 
 Each browser receives an independent, opaque session. Its selected location,
 radar range, tracked aircraft and snapshot library are kept in server memory and

@@ -621,12 +621,12 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b'class="route-brand-logo" id="operator-logo"', PAGE)
         self.assertIn(b"const airlineLabel=d.airline_name||''", PAGE)
         self.assertIn(b"brandName.textContent=airlineLabel", PAGE)
+        self.assertIn(b"overflow:visible; pointer-events:none; z-index:1000;", PAGE)
 
     def test_route_brand_matches_edited_composition_without_affecting_layout(self):
-        self.assertIn(b".flight-heading { position:static", PAGE)
+        self.assertIn(b".flight-heading { position:relative", PAGE)
         self.assertIn(b".route-visual { position:absolute; top:0; right:clamp(0px,1.2vw,22px)", PAGE)
-        self.assertIn(b".route-brand { position:absolute; top:clamp(22px,2.4vh,30px)", PAGE)
-        self.assertIn(b"background:linear-gradient(90deg", PAGE)
+        self.assertIn(b".route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%)", PAGE)
         self.assertIn(b".route-map { display:none; position:absolute; top:clamp(112px,12.5vh,132px)", PAGE)
         self.assertIn(b"left:auto; right:clamp(-148px,calc(4vw - 126px),-40px)", PAGE)
         self.assertIn(b"async function fitLogoArtwork(img)", PAGE)
@@ -648,6 +648,29 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"linear-gradient(to bottom,transparent 0%", PAGE)
         self.assertIn(b"border:0", PAGE)
         self.assertIn(b"box-shadow:none", PAGE)
+
+    def test_mobile_map_frame_is_wider_with_balanced_horizontal_feather(self):
+        mobile = PAGE.split(b"@media (max-width:700px)", 1)[1]
+        self.assertIn(b"left:0;", mobile)
+        self.assertIn(b"right:0;", mobile)
+        self.assertIn(b"width:100%;", mobile)
+        self.assertIn(b"rgba(0,0,0,.32) 12%", mobile)
+        self.assertIn(b"rgba(0,0,0,.32) 88%", mobile)
+        self.assertIn(b"linear-gradient(to bottom,transparent 0%", mobile)
+        self.assertIn(b".route-photo-panel img", mobile)
+
+    def test_destination_summary_is_white_and_smaller_than_route_heading(self):
+        summary = PAGE[PAGE.index(b".destination-summary {"):PAGE.index(b".destination-summary[hidden]")]
+        self.assertIn(b"color:var(--white)", summary)
+        self.assertIn(b"font-size:clamp(12px,.9vw,16px)", summary)
+        self.assertIn(b".callsign.route-known { font-size:clamp(64px,7.2vw,138px)", PAGE)
+
+    def test_status_copy_covers_start_recovery_negative_contact_and_clear(self):
+        self.assertIn(b"'Starting aircraft updates'", PAGE)
+        self.assertIn(b"'Aircraft updates temporarily unavailable'", PAGE)
+        self.assertIn(b"'Reconnecting; waiting for aircraft data'", PAGE)
+        self.assertIn(b"'Negative contact: selected aircraft not observed in the latest update'", PAGE)
+        self.assertIn(b"else { byId('footer-status').textContent=''; byId('footer-status').hidden=true; }", PAGE)
 
     def test_route_flag_size_does_not_expand_when_radar_is_hidden(self):
         self.assertIn(b".callsign.route-known { font-size:clamp(64px,7.2vw,138px)", PAGE)
@@ -810,10 +833,11 @@ class OverHeadTests(unittest.TestCase):
         for credit in (
             b"ADSB.lol", b"ADSBDB", b"OurAirports", b"Leaflet", b"OpenStreetMap",
             b"Soaring Symbols", b"country-flag-icons",
-            b"arunangshubanerjee", b"Pixabay", b"ADSB.fi", b"Nominatim",
+            b"arunangshubanerjee", b"ADSB.fi", b"Nominatim",
         ):
             self.assertIn(credit, PAGE)
         self.assertIn(b"https://www.openstreetmap.org/copyright", PAGE)
+        self.assertIn(b'href="https://pixabay.com/"', PAGE)
 
     def test_soaring_prominent_branding_requests_logo_not_icon(self):
         import inspect
@@ -1026,15 +1050,16 @@ class OverHeadTests(unittest.TestCase):
 
     def test_footer_uses_space_for_credits_not_contact_count(self):
         self.assertIn(b".footer-credits { min-width:0; flex:1 1 auto; }", PAGE)
-        self.assertIn(b"byId('footer-status').textContent='Updated '+d.updated", PAGE)
+        self.assertIn(b"else { byId('footer-status').textContent=''; byId('footer-status').hidden=true; }", PAGE)
         self.assertNotIn(b"d.total+' CONTACTS  /  UPDATED '", PAGE)
         footer = PAGE[PAGE.index(b"<footer>"):PAGE.index(b"</footer>") + len(b"</footer>")]
         self.assertNotIn(b"footer-status", footer)
         content = PAGE[PAGE.index(b'<div class="content">'):PAGE.index(b'<footer>')]
         self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', content)
-        self.assertIn(b"#footer-status { position:absolute; z-index:5; left:auto; right:clamp(18px,2.4vw,48px);", PAGE)
-        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:1; grid-row:2; }", PAGE)
-        self.assertIn(b".wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { position:static; width:100%; justify-self:stretch; align-self:start; }", PAGE)
+        self.assertIn(b".radar-panel #footer-status { position:static", PAGE)
+        radar = PAGE[PAGE.index(b'<aside class="radar-panel"'):PAGE.index(b'<aside class="settings-panel"')]
+        self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', radar)
+        self.assertNotIn(b"#footer-status { position:absolute", PAGE)
         self.assertIn(b'<div id="footer-status" aria-live="polite">Connecting</div>', PAGE)
 
     def test_route_direction_animation_survives_status_refreshes(self):
@@ -1053,6 +1078,12 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"const zoom=Number.isFinite(currentZoom)?Math.max(currentZoom,13):13", PAGE)
         self.assertNotIn(b"Math.max(locationMap.getZoom(),13)", PAGE)
 
+    def test_first_run_setup_and_current_location_selector_keep_separate_proceed_flows(self):
+        self.assertIn(b"fetch('/setup'", CONFIG_REQUIRED_PAGE)
+        self.assertIn(b"CURRENT LOCATION", PAGE)
+        self.assertIn(b"SELECT LOCATION", PAGE)
+        self.assertIn(b"navigator.geolocation.getCurrentPosition", PAGE)
+
     def test_location_selector_fetches_saved_home_when_needed(self):
         self.assertIn(b"async function openLocationSelector()", PAGE)
         self.assertIn(b"const rememberedLocationKey='overhead-remembered-location-v1'", PAGE)
@@ -1061,14 +1092,49 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"51.5074", PAGE)
         self.assertNotIn(b"-0.1278", PAGE)
 
+    def test_last_known_location_auto_proceed_is_validated_delayed_and_cancellable(self):
+        self.assertIn(b"function scheduleLastKnownAutoProceed(latitude,longitude,dialogRevision)", PAGE)
+        self.assertIn(b"},20000);", PAGE)
+        self.assertIn(b"let remaining=10;", PAGE)
+        self.assertIn(b"setInterval(tick,1000)", PAGE)
+        self.assertIn(b"if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180)return;", PAGE)
+        self.assertIn(b"if(!unchanged){ cancelLastKnownAutoProceed(); return; }", PAGE)
+        self.assertIn(b"location-auto-proceed-cancel", PAGE)
+        self.assertIn(b'id="location-auto-proceed-cancel" type="button">STAY HERE</button>', PAGE)
+        self.assertIn(b"openLocationSelector(hasLastKnown)", PAGE)
+        self.assertIn(b"const confirmedLocationKey='overhead-confirmed-location-v1'", PAGE)
+        self.assertIn(b"autoProceedLastKnown&&!savedLocation&&hasConfirmedLocation()", PAGE)
+        self.assertIn(b"hasConfirmedLocation()&&currentHomeLatitude!==null", PAGE)
+        self.assertIn(b"localStorage.removeItem(confirmedLocationKey)", PAGE)
+        self.assertIn(b"localStorage.setItem(confirmedLocationKey,'1')", PAGE)
+        self.assertIn(b"function useDeviceLocation(applyImmediately=false,allowDeniedRetry=false)", PAGE)
+        self.assertNotIn(b"scheduleLastKnownAutoProceed(navigator.geolocation", PAGE)
+
     def test_remember_location_is_opt_in_and_has_forget_control(self):
-        self.assertIn(b'id="remember-location" type="button">REMEMBER', PAGE)
-        self.assertIn(b'id="forget-location-picker" type="button">FORGET</button>', PAGE)
-        self.assertIn(b'id="forget-location" type="button">FORGET SAVED LOCATION</button>', PAGE)
+        self.assertIn(b'id="remember-location" type="button" disabled>Remember</button>', PAGE)
+        self.assertIn(b'id="forget-location-picker" type="button" disabled>Forget</button>', PAGE)
+        self.assertIn(b'id="settings-remember-location" type="button" disabled>Remember</button>', PAGE)
+        self.assertIn(b'id="forget-location" type="button" disabled>Forget</button>', PAGE)
         self.assertIn(b"async function forgetLocation()", PAGE)
         self.assertIn(b"fetch('/location',{method:'DELETE'", PAGE)
-        self.assertIn(b"if(rememberLocationRequested)", PAGE)
+        self.assertIn(b"function updateRememberForgetButtons()", PAGE)
+        self.assertIn(b"button.disabled=!selected||matchesSaved", PAGE)
+        self.assertIn(b"button.disabled=!saved", PAGE)
+        self.assertIn(b"function rememberSelectedLocation()", PAGE)
+        self.assertIn(b"byId('settings-remember-location').addEventListener('click',rememberSelectedLocation)", PAGE)
         self.assertIn(b"localStorage.removeItem(rememberedLocationKey)", PAGE)
+
+    def test_remember_forget_controls_have_distinct_fixed_labels_and_disabled_state(self):
+        remember = b"id=\"remember-location\" type=\"button\" disabled>Remember</button>"
+        picker_forget = b"id=\"forget-location-picker\" type=\"button\" disabled>Forget</button>"
+        settings_remember = b"id=\"settings-remember-location\" type=\"button\" disabled>Remember</button>"
+        settings_forget = b"id=\"forget-location\" type=\"button\" disabled>Forget</button>"
+        for control in (remember, picker_forget, settings_remember, settings_forget):
+            self.assertEqual(PAGE.count(control), 1)
+        self.assertNotIn(b">FORGET</button>", PAGE)
+        self.assertIn(b"updateRememberForgetButtons();", PAGE)
+        self.assertIn(b"locationInputRevision++; noteManualLocationEdit(); updateRememberForgetButtons();", PAGE)
+        self.assertIn(b"cancelLastKnownAutoProceed();\n        try{\n            const response=await fetch('/location',{method:'DELETE'", PAGE)
 
     def test_location_save_refreshes_ui_immediately(self):
         self.assertIn(b"pageLocationConfirmed=true;\n        closeLocationSelector();\n        await update();", PAGE)
@@ -1169,7 +1235,6 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b">TheFlightWall<", PAGE)
         self.assertIn(b'For Sam <span class="api-heart" id="api-heart"', PAGE)
         self.assertIn(b">Connecting<", PAGE)
-        self.assertIn(b"'Updated '+d.updated", PAGE)
 
     def test_settings_restores_radar_state_on_close(self):
         self.assertIn(b"let radarWasOpenBeforeSettings=false", PAGE)
@@ -1400,8 +1465,9 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b">Soaring Symbols<", PAGE)
         self.assertIn(b"Flags: ", PAGE)
         self.assertIn(b">country-flag-icons<", PAGE)
-        self.assertIn(b"Sound: arunangshubanerjee via ", PAGE)
-        self.assertIn(b">Pixabay<", PAGE)
+        self.assertIn(b'Sound: <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">arunangshubanerjee</a>', PAGE)
+        self.assertNotIn(b'via Pixabay', PAGE)
+        self.assertNotIn(b">Pixabay<", PAGE)
         self.assertIn(b">ADSB.fi<", PAGE)
         self.assertNotIn(b">TheFlightWall<", PAGE)
         self.assertIn(b'id="flightaware-credit" hidden', PAGE)
@@ -2312,9 +2378,9 @@ class OverHeadTests(unittest.TestCase):
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertIn(b"height:31px;", mobile)
         self.assertIn(b".route-brand-logo { max-height:31px; }", mobile)
-        self.assertIn(b"left:3%;", mobile)
-        self.assertIn(b"right:3%;", mobile)
-        self.assertIn(b"width:94%;", mobile)
+        self.assertIn(b"left:1%;", mobile)
+        self.assertIn(b"right:1%;", mobile)
+        self.assertIn(b"width:98%;", mobile)
         self.assertIn(b"top:var(--route-brand-height);", mobile)
 
     def test_mobile_flight_heading_reserves_space_for_identity(self):
@@ -2323,7 +2389,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_desktop_airline_brand_and_map_sizes_remain_unchanged(self):
         self.assertIn(
-            b".route-brand { position:absolute; top:clamp(22px,2.4vh,30px); left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px);",
+            b".route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px);",
             PAGE,
         )
         self.assertIn(
@@ -2345,10 +2411,45 @@ class OverHeadTests(unittest.TestCase):
     def test_mobile_status_has_dedicated_wrapping_row(self):
         mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
         self.assertIn(b"#footer-status {", mobile)
-        self.assertIn(b"position:absolute;", mobile)
-        self.assertIn(b"grid-row:2;", mobile)
-        self.assertIn(b"font-size:13px;", mobile)
-        self.assertIn(b"overflow-wrap:anywhere;", mobile)
+        self.assertIn(b".radar-panel #footer-status { position:static", PAGE)
+        self.assertIn(b"overflow-wrap:anywhere", PAGE)
+        self.assertIn(b"grid-row:4;", PAGE)
+        self.assertIn(b"grid-template-rows:auto minmax(0,1fr) auto auto;", mobile)
+
+    def test_mobile_about_and_version_share_left_aligned_baseline(self):
+        mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
+        self.assertIn(b'grid-template-columns:minmax(0,1fr) auto;', mobile)
+        self.assertIn(b'.footer-about { grid-area:about; display:block; justify-self:start;', mobile)
+        self.assertIn(b'.app-version { grid-area:version; display:block; justify-self:end;', mobile)
+
+    def test_mobile_route_map_uses_full_frame_and_symmetric_feather(self):
+        mobile = PAGE.split(b"/* Mobile is a single-view application", 1)[1]
+        self.assertIn(b'left:0;', mobile)
+        self.assertIn(b'right:0;', mobile)
+        self.assertIn(b'width:100%;', mobile)
+        horizontal_mask = mobile[mobile.index(b"#route-map:not(.photo-active)"):mobile.index(b".route-map .leaflet-tooltip.route-label", mobile.index(b"#route-map:not(.photo-active)"))]
+        self.assertIn(b'rgba(0,0,0,.08) 5%', horizontal_mask)
+        self.assertIn(b'rgba(0,0,0,.08) 95%', horizontal_mask)
+
+    def test_operator_branding_stays_above_route_visual_content(self):
+        self.assertIn(b'.route-visual { position:absolute;', PAGE)
+        self.assertIn(b'.route-brand { position:absolute; top:0;', PAGE)
+        self.assertIn(b'pointer-events:none; z-index:1000;', PAGE)
+
+    def test_desktop_panel_has_reserved_footer_spacing_and_status_is_in_panel(self):
+        self.assertIn(b'@media (min-width:701px) { .wall { padding-bottom:clamp(8px,.45vw,12px);', PAGE)
+        self.assertIn(b'.wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); grid-template-rows:minmax(0,1fr); }', PAGE)
+        self.assertIn(b'.radar-panel #footer-status { position:static;', PAGE)
+        self.assertIn(b'grid-column:1; grid-row:4;', PAGE)
+
+    def test_desktop_route_map_keeps_deeper_left_feather(self):
+        desktop = PAGE.split(b'/* Mobile is a single-view application', 1)[0]
+        self.assertIn(b'rgba(0,0,0,.42) 29%', desktop)
+        self.assertIn(b'rgba(0,0,0,.04) 8%', desktop)
+
+    def test_commentary_countdown_rounds_in_five_second_steps_except_final_five(self):
+        self.assertIn(b"let total=Math.max(0,Math.ceil(Number(seconds)||0));", PAGE)
+        self.assertIn(b"if(total>5)total=Math.ceil(total/5)*5;", PAGE)
 
     def test_readme_documents_three_line_mobile_footer(self):
         readme = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
@@ -2384,7 +2485,7 @@ class OverHeadTests(unittest.TestCase):
             footer.index(b"Flags: "),
             footer.index(b">country-flag-icons<"),
             footer.index(b"Sound: "),
-            footer.index(b">Pixabay<"),
+            footer.index(b">arunangshubanerjee<"),
         ]
         self.assertEqual(positions, sorted(positions))
 
@@ -2909,7 +3010,7 @@ class VisitorSessionTests(unittest.TestCase):
     def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
         from version import APP_VERSION as AUTHORITATIVE_VERSION
 
-        self.assertEqual(AUTHORITATIVE_VERSION, "0.1.1")
+        self.assertEqual(AUTHORITATIVE_VERSION, "0.1.2")
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
         provider_calls = []
         with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
@@ -2936,7 +3037,7 @@ class VisitorSessionTests(unittest.TestCase):
         footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
         self.assertIn(b'href="/about">ABOUT</a>', footer)
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
-        self.assertIn(b"Over-Head v0.1.1", footer)
+        self.assertIn(b"Over-Head v0.1.2", footer)
         self.assertIn(f"Over-Head v{AUTHORITATIVE_VERSION}".encode(), footer)
         self.assertEqual(PAGE.count(b"Over-Head v"), 1)
 

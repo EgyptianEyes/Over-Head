@@ -2651,6 +2651,7 @@ PAGE = b"""<!doctype html>
     body { color:var(--white); font-family:"Segoe UI",Arial,sans-serif; cursor:default; -webkit-font-smoothing:antialiased; text-rendering:geometricPrecision; }
     html.cursor-hidden,html.cursor-hidden * { cursor:none !important; }
     .wall { position:relative; width:100vw; height:100vh; padding:clamp(18px,2.4vw,52px); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; gap:clamp(8px,1vw,14px); background:radial-gradient(circle at 76% 48%,rgba(20,236,255,.075),transparent 28%),linear-gradient(145deg,#06121a 0%,var(--bg) 52%); }
+    @media (min-width:701px) { .wall { padding-bottom:clamp(8px,.45vw,12px); row-gap:clamp(8px,.8vw,14px); } .wall.radar-open .radar-panel { row-gap:clamp(8px,.8vw,14px); } }
     header,.content,footer { grid-column:1/-1; }
     header { grid-row:1; }
     .content { grid-row:2; }
@@ -2724,10 +2725,10 @@ PAGE = b"""<!doctype html>
     .live.last_known .live-dot, .live.position_unavailable .live-dot, .live.queued .live-dot { background:var(--amber); box-shadow:0 0 1em var(--amber); }
     @keyframes reconnecting-led-pulse { 0%,100% { transform:scale(.72); opacity:.72; box-shadow:0 0 .5em rgba(255,176,32,.52); } 50% { transform:scale(1.18); opacity:1; box-shadow:0 0 1.4em rgba(255,176,32,.98); } }
     .content { position:relative; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:clamp(8px,1vw,14px); }
-    .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); grid-template-rows:minmax(0,1fr) auto; }
+    .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) clamp(320px,29vw,560px); grid-template-rows:minmax(0,1fr); }
     main { position:relative; z-index:1; min-width:0; min-height:0; border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.72); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); overflow:visible; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.34); }
     .information { position:relative; z-index:2; min-width:0; min-height:0; padding:clamp(24px,3vw,58px); display:flex; flex-direction:column; justify-content:space-between; }
-    .flight-heading { position:static; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:clamp(28px,3.4vw,64px); }
+    .flight-heading { position:relative; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:clamp(28px,3.4vw,64px); }
     .flight-copy { position:relative; z-index:2; min-width:0; }
     .callsign { overflow:visible; color:var(--white); font-size:clamp(64px,10.5vw,198px); font-weight:800; letter-spacing:-.065em; line-height:.88; white-space:nowrap; display:flex; align-items:center; gap:.12em; }
     .callsign.route-known { font-size:clamp(64px,7.2vw,138px); }
@@ -2737,15 +2738,15 @@ PAGE = b"""<!doctype html>
     .route-airport { width:1.32em; height:.88em; flex:0 0 1.32em; min-width:1.32em; min-height:.88em; max-width:1.32em; max-height:.88em; overflow:visible; filter:drop-shadow(0 0 8px rgba(108,154,172,.16)); }
     .route-airport-outline { fill:none; stroke:#6c9aac; stroke-width:2.1; stroke-linejoin:round; paint-order:stroke; vector-effect:non-scaling-stroke; }
     .route-join { color:var(--muted); font-size:.45em; font-weight:650; letter-spacing:0; }
-    .destination-summary { min-height:1.25em; margin-top:clamp(10px,1.2vh,17px); color:var(--muted); font-size:clamp(17px,1.35vw,25px); font-weight:650; letter-spacing:.035em; line-height:1.2; }
+    .destination-summary { min-height:1.25em; max-width:55ch; margin-top:clamp(10px,1.2vh,17px); color:var(--white); font-size:clamp(12px,.9vw,16px); font-weight:600; letter-spacing:.025em; line-height:1.3; overflow-wrap:anywhere; }
     .destination-summary[hidden] { display:none; }
     .identity { margin-top:clamp(12px,1.45vh,23px); min-width:0; width:100%; display:flex; flex-direction:column; gap:.24em; }
     .registration { display:block; width:100%; min-width:0; overflow:hidden; white-space:nowrap; color:var(--muted); font-size:clamp(22px,2.5vw,44px); font-weight:700; letter-spacing:.1em; }
     .aircraft-name { color:var(--white); font-size:clamp(17px,1.55vw,28px); font-weight:650; letter-spacing:.065em; }
-    .route-visual { position:absolute; top:0; right:clamp(0px,1.2vw,22px); width:clamp(530px,29.7vw,575px); height:clamp(430px,51vh,460px); overflow:visible; z-index:0; pointer-events:none; }
+    .route-visual { position:absolute; top:0; right:clamp(0px,1.2vw,22px); width:clamp(530px,29.7vw,575px); height:clamp(430px,51vh,460px); overflow:visible; z-index:3; pointer-events:none; }
     .wall.radar-open .route-visual,.wall.settings-open .route-visual { width:clamp(420px,25vw,520px); }
-    .route-brand { position:absolute; top:clamp(22px,2.4vh,30px); left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px); display:flex; align-items:center; justify-content:center; overflow:hidden; pointer-events:none; z-index:20; background:linear-gradient(90deg,rgba(2,5,10,0) 0%,#02050a 5%,#02050a 95%,rgba(2,5,10,0) 100%); }
-    .route-brand-name { display:none; max-width:92%; overflow:hidden; text-overflow:clip; white-space:nowrap; color:var(--muted); font-size:clamp(34px,3.4vw,58px); font-weight:750; letter-spacing:.015em; line-height:1; text-align:center; }
+    .route-brand { position:absolute; top:0; left:50%; transform:translateX(-50%); width:min(88%,980px); height:clamp(84px,9vh,96px); display:flex; align-items:flex-start; justify-content:center; overflow:visible; pointer-events:none; z-index:1000; }
+    .route-brand-name { display:none; max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap; color:var(--muted); font-size:clamp(34px,3.4vw,58px); font-weight:750; letter-spacing:.015em; line-height:1; text-align:center; }
     .route-brand-name.measuring { visibility:hidden; }
     .route-brand-logo { display:none; width:100%; height:100%; object-fit:contain; transform-origin:center; filter:brightness(1.35) saturate(1.22) contrast(1.06) drop-shadow(0 0 14px rgba(108,154,172,.20)); }
     .route-map { display:none; position:absolute; top:clamp(112px,12.5vh,132px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(480px,34vw,650px); height:clamp(250px,30vh,340px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
@@ -2759,7 +2760,7 @@ PAGE = b"""<!doctype html>
     .route-map .leaflet-tooltip.route-label::before { display:none; }
     .route-map.photo-active { background:#02050a; }
     .route-map.photo-active > :not(.route-photo-panel),.route-map.photo-active::before,.route-map.photo-active::after { visibility:hidden; }
-    .route-photo-panel { position:absolute; inset:0; z-index:900; overflow:hidden; background:#05080d; pointer-events:none; }
+    .route-photo-panel { position:absolute; inset:0; z-index:20; overflow:hidden; background:#05080d; pointer-events:none; }
     .route-photo-panel[hidden] { display:none; }
     .route-photo-panel img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; object-position:center; filter:saturate(1.06) brightness(1.03) contrast(1.03); -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.02) 4%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.42) 23%,rgba(0,0,0,.78) 34%,#000 43%,#000 57%,rgba(0,0,0,.78) 66%,rgba(0,0,0,.42) 77%,rgba(0,0,0,.12) 88%,rgba(0,0,0,.02) 96%,transparent 100%); mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.02) 4%,rgba(0,0,0,.12) 12%,rgba(0,0,0,.42) 23%,rgba(0,0,0,.78) 34%,#000 43%,#000 57%,rgba(0,0,0,.78) 66%,rgba(0,0,0,.42) 77%,rgba(0,0,0,.12) 88%,rgba(0,0,0,.02) 96%,transparent 100%); }
     @media (min-width:769px) { .route-photo-panel img { object-position:min(calc(50% + 80px),100%) center; } }
@@ -2777,11 +2778,12 @@ PAGE = b"""<!doctype html>
     .metric-value.altitude-low { color:var(--red) !important; }
     .metric-value.altitude-mid { color:var(--amber) !important; }
     .metric-value.altitude-high { color:var(--green) !important; }
-    .metric-history { margin-top:clamp(7px,.8vh,12px); display:grid; gap:clamp(2px,.28vh,4px); color:var(--muted); font-size:clamp(10px,.7vw,13px); font-weight:650; line-height:1.18; }
+    .metric-history { margin-top:clamp(5px,.6vh,9px); display:grid; gap:clamp(2px,.22vh,3px); color:var(--muted); font-size:clamp(10px,.7vw,13px); font-weight:650; line-height:1.18; }
     .metric-history-row { min-width:0; display:grid; grid-template-columns:3.2em minmax(0,1fr); align-items:baseline; gap:.6em; white-space:nowrap; }
     .metric-history-age { color:rgba(108,154,172,.66); font-size:.88em; font-weight:750; letter-spacing:.10em; text-transform:lowercase; }
     .metric-history-value { min-width:0; overflow:hidden; text-overflow:ellipsis; color:rgba(108,154,172,.94); letter-spacing:.025em; }
-    .radar-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
+    .radar-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto minmax(0,1fr) auto auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
+    .radar-panel #radar { width:min(100%,calc(100vh - 300px)); max-width:100%; max-height:100%; }
     .wall.radar-open .radar-panel { display:grid; }
     .wall.settings-open .radar-panel { display:none; }
     .settings-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto 1fr auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
@@ -2796,6 +2798,7 @@ PAGE = b"""<!doctype html>
     .setting-control { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--white); font-size:clamp(16px,1.35vw,24px); font-weight:700; }
     .setting-action { cursor:pointer; border:1px solid var(--line); border-radius:999px; padding:.6em 1em; background:rgba(20,236,255,.055); color:var(--cyan); font:750 clamp(10px,.9vw,15px)/1 "Segoe UI",sans-serif; letter-spacing:.12em; }
     .setting-action:hover,.setting-action:focus-visible { border-color:var(--cyan); background:rgba(20,236,255,.12); outline:none; }
+    .setting-action:disabled:hover,.setting-action:disabled:focus-visible { cursor:not-allowed; opacity:.42; color:#52717e; border-color:#18303a; background:rgba(20,236,255,.02); outline:none; }
     .setting-select { min-width:clamp(142px,11vw,190px); cursor:pointer; border:1px solid var(--line); border-radius:999px; padding:.55em 2.2em .55em .9em; background:#061017; color:var(--cyan); font:750 clamp(10px,.9vw,15px)/1.1 "Segoe UI",sans-serif; letter-spacing:.07em; color-scheme:dark; }
     .setting-select:hover,.setting-select:focus-visible { border-color:var(--cyan); outline:none; background:#081820; }
     .settings-location-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--white); font-size:clamp(13px,1vw,18px); letter-spacing:.02em; }
@@ -2855,9 +2858,14 @@ PAGE = b"""<!doctype html>
     .location-coordinate input { display:block; width:100%; min-width:0; padding:0; border:0; outline:none; background:transparent; color:var(--white); font:700 clamp(15px,1.2vw,20px)/1.15 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
     .location-coordinate input:focus-visible { outline:1px solid var(--cyan); outline-offset:3px; }
     .location-remember { min-height:44px; }
-    .location-remember[aria-pressed="true"] { border-color:rgba(20,236,255,.55); background:rgba(20,236,255,.10); }
+    .setting-action:disabled { cursor:not-allowed; opacity:.42; color:#52717e; border-color:#18303a; background:rgba(20,236,255,.02); }
+    .location-memory-controls { display:flex; justify-content:flex-end; gap:10px; }
     .location-status { min-height:1.35em; color:var(--muted); font-size:clamp(11px,.9vw,14px); }
     .location-status.error { color:var(--amber); }
+    .location-auto-proceed { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; padding:10px 12px; border:1px solid rgba(255,176,32,.48); border-radius:10px; background:rgba(255,176,32,.08); color:#ffe0a6; font-size:13px; line-height:1.35; }
+    .location-auto-proceed[hidden] { display:none; }
+    .location-auto-proceed button { flex:0 0 auto; padding:7px 10px; border:1px solid rgba(255,176,32,.6); border-radius:8px; background:rgba(2,5,10,.5); color:#ffe0a6; font:750 11px/1 "Segoe UI",sans-serif; letter-spacing:.08em; cursor:pointer; }
+    .location-auto-proceed button:focus-visible { outline:2px solid var(--white); outline-offset:2px; }
     .location-actions { margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:10px; min-height:0; }
     #location-use-device { grid-column:1/-1; }
     #location-save { grid-column:1/-1; }
@@ -2883,6 +2891,9 @@ PAGE = b"""<!doctype html>
     .radar-heading strong { color:var(--white); font-size:clamp(18px,1.5vw,28px); letter-spacing:.08em; }
     .radar-heading span,.radar-foot { color:var(--muted); font-size:clamp(10px,.82vw,14px); font-weight:700; letter-spacing:.14em; }
     .radar-stage { position:relative; min-height:0; display:grid; place-items:center; }
+    .radar-panel #footer-status { position:static; z-index:auto; grid-column:1; grid-row:4; justify-self:end; align-self:start; width:min(100%,36ch); max-width:100%; min-height:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:var(--muted); font:600 clamp(10px,.72vw,13px)/1.35 "Segoe UI",sans-serif; letter-spacing:.025em; text-align:right; overflow-wrap:anywhere; pointer-events:none; }
+    .radar-panel #footer-status[data-warning="true"] { color:#f1d7a8; }
+    .radar-panel #footer-status[hidden] { display:none; }
     #radar { width:min(100%,52vh); aspect-ratio:1; overflow:visible; }
 
     /* The radar, commentary and photograph occupy one rotating display stage. */
@@ -2967,13 +2978,7 @@ PAGE = b"""<!doctype html>
     }
     .footer-attribution { color:inherit; text-decoration:none; white-space:nowrap; }
     .footer-attribution:hover { color:var(--muted); }
-    #footer-status { position:absolute; z-index:5; left:auto; right:clamp(18px,2.4vw,48px); bottom:clamp(12px,1.5vh,20px); justify-self:end; align-self:end; width:max-content; min-width:0; max-width:min(42%,520px); min-height:0; padding:10px 14px; border:1px solid rgba(255,176,32,.38); border-left:3px solid var(--amber); border-radius:10px; background:rgba(11,24,32,.94); box-shadow:0 10px 30px rgba(0,0,0,.34); color:#f1d7a8; font:700 clamp(12px,.78vw,15px)/1.35 "Segoe UI",sans-serif; letter-spacing:.025em; text-align:left; text-overflow:clip; white-space:normal; overflow-wrap:anywhere; pointer-events:none; }
-    .wall.position-last-known #footer-status { justify-self:start; width:max-content; max-width:100%; min-height:0; padding:7px 9px; border-left:2px solid var(--muted); background:#0b1820; color:#b8cdd7; text-align:left; white-space:normal; overflow-wrap:anywhere; }
-    .wall.position-last-known #footer-status[data-warning="true"] { border-color:var(--amber); color:#f1d7a8; }
-        @media (min-width:951px) {
-            .wall.radar-open.position-last-known .content #footer-status,.wall.settings-open.position-last-known .content #footer-status { grid-column:1/-1; }
-        }
-    .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { position:relative; left:auto; right:auto; bottom:auto; grid-column:1/-1; grid-row:2; justify-self:end; align-self:start; }
+    .wall.position-last-known #footer-status { color:#b8cdd7; }
     @media (max-width:1150px) { .wall.radar-open,.wall.settings-open { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .content,.wall.settings-open .content { grid-template-columns:minmax(0,1fr) minmax(280px,36vw); } .wall.radar-open .metrics,.wall.settings-open .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
         @media (min-width:701px) and (max-width:950px) {
             .wall.radar-open .radar-foot { flex-wrap:wrap; gap:8px; }
@@ -3127,14 +3132,20 @@ PAGE = b"""<!doctype html>
       .wall.settings-open .route-map,
       .wall:not(.radar-open):not(.settings-open) .route-map {
                 top:var(--route-brand-height);
-        left:3%;
-        right:3%;
+                left:0;
+                right:0;
         transform:none;
-        width:94%;
+                width:100%;
                 height:calc(100% - var(--route-brand-height));
         min-height:0;
         border-radius:10px;
       }
+            #route-map:not(.photo-active) {
+                -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%);
+                -webkit-mask-composite:source-in;
+                mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%);
+                mask-composite:intersect;
+            }
       .route-map .leaflet-tooltip.route-label { font-size:8px; padding:2px 4px; }
             .route-photo-panel img { object-position:center; }
     .aircraft-photo-credit { right:5px; bottom:5px; font-size:5px; padding:.35em .45em; }
@@ -3195,7 +3206,7 @@ PAGE = b"""<!doctype html>
         border-radius:14px;
         padding:11px 12px;
       }
-      .wall.radar-open .radar-panel { grid-template-rows:auto minmax(0,1fr) auto; }
+    .wall.radar-open .radar-panel { grid-template-rows:auto minmax(0,1fr) auto auto; }
       .radar-heading strong { font-size:15px; }
       .radar-heading span { font-size:9px; }
       .radar-stage { min-height:0; overflow:hidden; }
@@ -3206,6 +3217,7 @@ PAGE = b"""<!doctype html>
         max-height:100%;
       }
       .radar-foot { display:flex; justify-content:space-between; gap:7px; font-size:9px; letter-spacing:.08em; }
+    .radar-panel #footer-status { min-height:28px; font-size:13px; }
       .radar-track { gap:5px; }
       .track-input-wrap { width:clamp(78px,25vw,112px); }
       .track-input { width:100%; height:29px; padding:0 26px 0 8px; font-size:10px; }
@@ -3241,10 +3253,10 @@ PAGE = b"""<!doctype html>
       .footer-credit-line { display:block; margin-top:4px; overflow-wrap:anywhere; }
       .footer-credit-line-2::before,.footer-credit-line-3::before { content:none; }
       .footer-attribution { white-space:normal; }
-      #footer-status {
+            .radar-panel #footer-status {
         position:static;
-                grid-column:1;
-                grid-row:2;
+                grid-column:auto;
+                grid-row:auto;
                 justify-self:stretch;
                 align-self:start;
         width:100%;
@@ -3260,8 +3272,6 @@ PAGE = b"""<!doctype html>
         overflow-wrap:anywhere;
         overflow:visible;
       }
-    .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { grid-column:1; grid-row:2; }
-    .wall.radar-open .content #footer-status,.wall.settings-open .content #footer-status { position:static; width:100%; justify-self:stretch; align-self:start; }
       #footer-status[data-warning="true"] { color:#ffd18a; border-color:var(--amber); }
 
       .snapshot-backdrop { padding:6px; }
@@ -3364,20 +3374,20 @@ PAGE = b"""<!doctype html>
         <g class="radar-sweep" aria-hidden="true"><path class="radar-sweep-beam" d="M50 50 L50 4 A46 46 0 0 1 72 9.6 Z"/><line class="radar-sweep-line" x1="50" y1="50" x2="50" y2="4"/></g>
         <g id="radar-contacts"></g><circle class="radar-home" cx="50" cy="50" r="1.25"/>
     </svg><div class="radar-commentary" id="radar-commentary" aria-live="polite"></div></div>
-      <div class="radar-foot"><form class="radar-track" id="radar-track-form"><div class="track-input-wrap"><input class="track-input" id="track-flight" type="text" maxlength="10" autocomplete="off" spellcheck="false" aria-label="Flight number or callsign to track" placeholder="BA703"><button class="track-clear" id="track-clear" type="button" aria-label="Clear flight selection" title="Clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><button class="track-button" id="track-button" type="submit" aria-pressed="false">TRACK</button></form><div class="radar-zoom"><button class="zoom-button" id="zoom-in" type="button" aria-label="Zoom in and reduce tracking range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><span id="radar-range">25 NM</span><button class="zoom-button" id="zoom-out" type="button" aria-label="Zoom out and increase tracking range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div>
+    <div class="radar-foot"><form class="radar-track" id="radar-track-form"><div class="track-input-wrap"><input class="track-input" id="track-flight" type="text" maxlength="10" autocomplete="off" spellcheck="false" aria-label="Flight number or callsign to track" placeholder="BA703"><button class="track-clear" id="track-clear" type="button" aria-label="Clear flight selection" title="Clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><button class="track-button" id="track-button" type="submit" aria-pressed="false">TRACK</button></form><div class="radar-zoom"><button class="zoom-button" id="zoom-in" type="button" aria-label="Zoom in and reduce tracking range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><span id="radar-range">25 NM</span><button class="zoom-button" id="zoom-out" type="button" aria-label="Zoom out and increase tracking range"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div>
+    <div id="footer-status" aria-live="polite">Connecting</div>
     </aside>
     <aside class="settings-panel" aria-label="Display settings">
       <div class="settings-heading"><strong>SETTINGS</strong><span>DISPLAY</span></div>
       <div class="settings-list">
         <div class="setting-row"><span class="setting-label">SPEED UNITS</span><div class="setting-control"><span>GROUND SPEED</span><select class="setting-select" id="settings-speed-unit" aria-label="Ground speed units"><option value="kt">KNOTS (KT)</option><option value="mph">MPH</option><option value="kmh">KM/H</option></select></div></div>
         <div class="setting-row"><span class="setting-label">DISTANCE UNITS</span><div class="setting-control"><span>RANGE</span><select class="setting-select" id="settings-distance-unit" aria-label="Distance units"><option value="nm">NAUTICAL MILES (NM)</option><option value="mi">MILES (MI)</option><option value="km">KILOMETRES (KM)</option></select></div></div>
-        <div class="setting-row"><span class="setting-label">CURRENT LOCATION</span><div class="setting-control"><span class="settings-location-value" id="settings-location-value">LOADING</span><button class="setting-action" id="settings-location" type="button">SELECT LOCATION</button><button class="setting-action" id="forget-location" type="button">FORGET SAVED LOCATION</button></div></div>
+        <div class="setting-row"><span class="setting-label">CURRENT LOCATION</span><div class="setting-control"><span class="settings-location-value" id="settings-location-value">LOADING</span><button class="setting-action" id="settings-location" type="button">SELECT LOCATION</button></div><div class="location-memory-controls"><button class="setting-action" id="settings-remember-location" type="button" disabled>Remember</button><button class="setting-action" id="forget-location" type="button" disabled>Forget</button></div></div>
       </div>
       <div class="settings-foot">SETTINGS ARE SAVED ON THIS DISPLAY</div>
     </aside>
-        <div id="footer-status" aria-live="polite">Connecting</div>
     </div>
-    <footer><span class="footer-credits"><span class="footer-credit-line footer-credit-line-1">For Sam <span class="api-heart" id="api-heart" aria-label="API heartbeat normal" title="API heartbeat: waiting for first response"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>&nbsp;&nbsp;&nbsp;&nbsp;Data: <a class="footer-attribution" href="https://adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> + <a class="footer-attribution" href="https://opendata.adsb.fi/" target="_blank" rel="noopener">ADSB.fi</a><span id="flightaware-credit" hidden> + <a class="footer-attribution" href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener">FlightAware</a></span> + <a class="footer-attribution" href="https://www.adsbdb.com/" target="_blank" rel="noopener">ADSBDB</a> + <a class="footer-attribution" href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></span><span class="footer-credit-line footer-credit-line-2">Map: <a class="footer-attribution" href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> + &copy; <a class="footer-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>&nbsp;&nbsp;/&nbsp;&nbsp;Places: <a class="footer-attribution" href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>&nbsp;&nbsp;/&nbsp;&nbsp;Logos: <a class="footer-attribution" href="https://github.com/soaring-symbols/soaring-symbols" target="_blank" rel="noopener">Soaring Symbols</a>&nbsp;&nbsp;/&nbsp;&nbsp;Flags: <a class="footer-attribution" href="https://github.com/catamphetamine/country-flag-icons" target="_blank" rel="noopener">country-flag-icons</a></span><span class="footer-credit-line footer-credit-line-3">Sound: arunangshubanerjee via <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a></span></span><a class="footer-about" href="/about">ABOUT</a><span class="app-version">Over-Head v__APP_VERSION__</span></footer>
+    <footer><span class="footer-credits"><span class="footer-credit-line footer-credit-line-1">For Sam <span class="api-heart" id="api-heart" aria-label="API heartbeat normal" title="API heartbeat: waiting for first response"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>&nbsp;&nbsp;&nbsp;&nbsp;Data: <a class="footer-attribution" href="https://adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> + <a class="footer-attribution" href="https://opendata.adsb.fi/" target="_blank" rel="noopener">ADSB.fi</a><span id="flightaware-credit" hidden> + <a class="footer-attribution" href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noopener">FlightAware</a></span> + <a class="footer-attribution" href="https://www.adsbdb.com/" target="_blank" rel="noopener">ADSBDB</a> + <a class="footer-attribution" href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></span><span class="footer-credit-line footer-credit-line-2">Map: <a class="footer-attribution" href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> + &copy; <a class="footer-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>&nbsp;&nbsp;/&nbsp;&nbsp;Places: <a class="footer-attribution" href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>&nbsp;&nbsp;/&nbsp;&nbsp;Logos: <a class="footer-attribution" href="https://github.com/soaring-symbols/soaring-symbols" target="_blank" rel="noopener">Soaring Symbols</a>&nbsp;&nbsp;/&nbsp;&nbsp;Flags: <a class="footer-attribution" href="https://github.com/catamphetamine/country-flag-icons" target="_blank" rel="noopener">country-flag-icons</a></span><span class="footer-credit-line footer-credit-line-3">Sound: <a class="footer-attribution" href="https://pixabay.com/" target="_blank" rel="noopener">arunangshubanerjee</a></span></span><a class="footer-about" href="/about">ABOUT</a><span class="app-version">Over-Head v__APP_VERSION__</span></footer>
   </section>
     <div class="location-activation" id="location-activation" role="status" aria-live="polite" hidden><span id="location-activation-message">Use your current location for nearby aircraft.</span><button id="location-activate" type="button">USE MY LOCATION</button><button id="location-manual" type="button">CHOOSE MANUALLY</button></div>
   <div class="snapshot-flash" id="snapshot-flash" aria-hidden="true"></div>
@@ -3396,7 +3406,8 @@ PAGE = b"""<!doctype html>
             <div class="location-picker-main"><div id="location-map" aria-label="Map for selecting the Over-Head home location"></div><div class="location-picker-controls">
         <div class="location-details"><label class="location-coordinate"><span>LATITUDE</span><input id="location-latitude" type="number" min="-90" max="90" step="any" inputmode="decimal" aria-label="Home latitude" placeholder="-90 to 90"></label><label class="location-coordinate"><span>LONGITUDE</span><input id="location-longitude" type="number" min="-180" max="180" step="any" inputmode="decimal" aria-label="Home longitude" placeholder="-180 to 180"></label></div>
         <div class="location-status" id="location-status">Confirm the suggested location, choose the map, or use your device location.</div>
-                <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action location-remember" id="remember-location" type="button">REMEMBER</button><button class="setting-action" id="forget-location-picker" type="button">FORGET</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
+                <div class="location-auto-proceed" id="location-auto-proceed" role="alert" aria-live="assertive" hidden><span id="location-auto-proceed-message"></span><button id="location-auto-proceed-cancel" type="button">STAY HERE</button></div>
+                <div class="location-actions"><button class="setting-action" id="location-use-device" type="button">USE MY CURRENT LOCATION</button><button class="setting-action location-remember" id="remember-location" type="button" disabled>Remember</button><button class="setting-action" id="forget-location-picker" type="button" disabled>Forget</button><button class="setting-action location-primary" id="location-save" type="button">CONFIRM LOCATION</button></div>
       </div></div>
     </div>
   </div>
@@ -3501,10 +3512,11 @@ PAGE = b"""<!doctype html>
     let routeFlowKey='',routeFlowStartedAt=Date.now();
     let currentHomeLatitude=null,currentHomeLongitude=null,currentLocationRevision=0;
     let pageLocationConfirmed=Boolean(snapshotId),lastLifecycleUpdateAt=0,lifecycleUpdateTimer=null;
-    let locationMap=null,locationMarker=null,locationAccuracyCircle=null,locationDialogRevision=0;
+    let locationMap=null,locationMarker=null,locationAccuracyCircle=null,locationDialogRevision=0,locationAutoProceedTimer=null,locationAutoProceedInterval=null,locationAutoProceedRevision=0;
         const locationModeKey='overhead-location-mode-v1';
         const locationDeniedKey='overhead-location-denied-v1';
         const rememberedLocationKey='overhead-remembered-location-v1';
+        const confirmedLocationKey='overhead-confirmed-location-v1';
         let locationLookupInFlight=false,locationRequestRevision=0,locationInputRevision=0,pendingLocationMode='dynamic';
         let rememberLocationRequested=false;
         function rememberedLocation(){
@@ -3523,17 +3535,46 @@ PAGE = b"""<!doctype html>
         function setRememberedLocationPreference(remember){
             try{localStorage.setItem(locationModeKey,remember?'remembered':'manual');}catch(_){}
         }
-        function setRememberLocationButton(remember){
-            const button=byId('remember-location');
-            if(!button)return;
-            button.setAttribute('aria-pressed',String(Boolean(remember)));
-            button.textContent=remember?'FORGET':'REMEMBER';
+        function selectedLocationForMemory(){
+            const picker=byId('location-backdrop');
+            if(picker.classList.contains('open')){
+                const latitudeText=byId('location-latitude').value.trim(),longitudeText=byId('location-longitude').value.trim();
+                const latitude=Number(latitudeText),longitude=Number(longitudeText);
+                return latitudeText&&longitudeText&&Number.isFinite(latitude)&&Number.isFinite(longitude)&&latitude>=-90&&latitude<=90&&longitude>=-180&&longitude<=180?{latitude,longitude}:null;
+            }
+            const latitude=Number(currentHomeLatitude),longitude=Number(currentHomeLongitude);
+            return currentHomeLatitude!==null&&currentHomeLongitude!==null&&Number.isFinite(latitude)&&Number.isFinite(longitude)&&latitude>=-90&&latitude<=90&&longitude>=-180&&longitude<=180?{latitude,longitude}:null;
+        }
+        function updateRememberForgetButtons(){
+            const selected=selectedLocationForMemory(),saved=rememberedLocation();
+            const matchesSaved=Boolean(selected&&saved&&selected.latitude===saved.latitude&&selected.longitude===saved.longitude);
+            for(const id of ['remember-location','settings-remember-location']){
+                const button=byId(id);
+                if(button)button.disabled=!selected||matchesSaved;
+            }
+            for(const id of ['forget-location-picker','forget-location']){
+                const button=byId(id);
+                if(button)button.disabled=!saved;
+            }
+        }
+        function rememberSelectedLocation(){
+            const selected=selectedLocationForMemory();
+            if(!selected)return;
+            if(saveRememberedLocation(selected.latitude,selected.longitude)){
+                setRememberedLocationPreference(true);
+                rememberLocationRequested=true;
+            }
+            updateRememberForgetButtons();
         }
         function forgetRememberedLocation(){
             try{localStorage.removeItem(rememberedLocationKey);}catch(_){}
             try{localStorage.removeItem(locationModeKey);}catch(_){}
+            try{localStorage.removeItem(confirmedLocationKey);}catch(_){}
             rememberLocationRequested=false;
-            setRememberLocationButton(false);
+            updateRememberForgetButtons();
+        }
+        function hasConfirmedLocation(){
+            try{return localStorage.getItem(confirmedLocationKey)==='1';}catch(_){return false;}
         }
         function dynamicLocationIsDefault(){
             try{
@@ -3556,9 +3597,6 @@ PAGE = b"""<!doctype html>
                 else localStorage.setItem(locationModeKey,pendingLocationMode);
             }catch(_){}
         }
-        function setForgetButtonsEnabled(enabled){
-            for(const id of ['forget-location-picker','forget-location'])byId(id).disabled=!enabled;
-        }
         function rememberLocationDenied(denied){
             try{ if(denied)localStorage.setItem(locationDeniedKey,'1'); else localStorage.removeItem(locationDeniedKey); }catch(_){}
         }
@@ -3578,6 +3616,39 @@ PAGE = b"""<!doctype html>
         function hideLocationActivation(){
             const panel=byId('location-activation');
             if(panel)panel.hidden=true;
+        }
+        function cancelLastKnownAutoProceed(){
+            locationAutoProceedRevision++;
+            clearTimeout(locationAutoProceedTimer); locationAutoProceedTimer=null;
+            clearInterval(locationAutoProceedInterval); locationAutoProceedInterval=null;
+            const warning=byId('location-auto-proceed');
+            if(warning)warning.hidden=true;
+        }
+        function scheduleLastKnownAutoProceed(latitude,longitude,dialogRevision){
+            cancelLastKnownAutoProceed();
+            const lat=Number(latitude),lon=Number(longitude),revision=locationAutoProceedRevision;
+            if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180)return;
+            locationAutoProceedTimer=setTimeout(()=>{
+                if(revision!==locationAutoProceedRevision||dialogRevision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
+                const warning=byId('location-auto-proceed'),message=byId('location-auto-proceed-message');
+                let remaining=10;
+                warning.hidden=false;
+                const tick=()=>{
+                    if(revision!==locationAutoProceedRevision)return;
+                    const latitudeText=byId('location-latitude').value.trim(),longitudeText=byId('location-longitude').value.trim();
+                    const unchanged=latitudeText&&longitudeText&&Number(latitudeText)===lat&&Number(longitudeText)===lon;
+                    if(!unchanged){ cancelLastKnownAutoProceed(); return; }
+                    if(remaining<=0){
+                        cancelLastKnownAutoProceed();
+                        saveSelectedLocation();
+                        return;
+                    }
+                    message.textContent='Continuing with the last known home location in '+remaining+' seconds unless cancelled.';
+                    remaining--;
+                };
+                tick();
+                locationAutoProceedInterval=setInterval(tick,1000);
+            },20000);
         }
     if(typeof L!=='undefined'){
       routeMap=L.map('route-map',{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,worldCopyJump:false,attributionControl:false,zoomSnap:.25,zoomDelta:.25,minZoom:0,maxZoom:8});
@@ -3743,7 +3814,8 @@ PAGE = b"""<!doctype html>
       if(text)scheduleCommentaryFit();
     }
     function formatCommentaryCountdown(seconds){
-      const total=Math.max(0,Math.ceil(Number(seconds)||0));
+            let total=Math.max(0,Math.ceil(Number(seconds)||0));
+            if(total>5)total=Math.ceil(total/5)*5;
       if(total<60)return total+'s';
       const minutes=Math.floor(total/60),remainder=total%60;
       return remainder?minutes+'m '+remainder+'s':minutes+'m';
@@ -4174,6 +4246,7 @@ PAGE = b"""<!doctype html>
       if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180)return;
     byId('location-latitude').value=formatCoordinate(lat);
     byId('location-longitude').value=formatCoordinate(lon);
+            updateRememberForgetButtons();
       if(locationMap){
         const point=L.latLng(lat,lon);
         if(!locationMarker){
@@ -4212,8 +4285,7 @@ PAGE = b"""<!doctype html>
         byId('location-latitude').value='';
         byId('location-longitude').value='';
         byId('settings-location-value').textContent='NO LOCATION REMEMBERED';
-        setRememberLocationButton(false);
-        setForgetButtonsEnabled(false);
+        updateRememberForgetButtons();
         hideLocationActivation();
         const random=randomAtlanticLocation();
         if(locationMap){
@@ -4228,6 +4300,7 @@ PAGE = b"""<!doctype html>
         locationLookupInFlight=false;
         pendingLocationMode='manual';
         forgetRememberedLocation();
+        cancelLastKnownAutoProceed();
         try{
             const response=await fetch('/location',{method:'DELETE',cache:'no-store'});
             const data=await response.json();
@@ -4237,7 +4310,7 @@ PAGE = b"""<!doctype html>
             clearLocationPresentation();
             showSnapshotToast('No location remembered');
         }catch(error){
-            setForgetButtonsEnabled(true);
+            updateRememberForgetButtons();
             locationStatus(error.message||'Could not forget the saved location',true);
         }
     }
@@ -4254,7 +4327,8 @@ PAGE = b"""<!doctype html>
       tiles.addTo(locationMap);
       locationMap.on('click',event=>{ setLocationCandidate(event.latlng.lat,event.latlng.lng,null,false); locationStatus('Location selected from the map. Save when ready.'); });
     }
-    async function openLocationSelector(){
+        async function openLocationSelector(autoProceedLastKnown=false){
+            cancelLastKnownAutoProceed();
             locationRequestRevision++;
             locationLookupInFlight=false;
             setLocationButtonBusy(false);
@@ -4267,7 +4341,7 @@ PAGE = b"""<!doctype html>
     const savedLocation=rememberedLocation();
     let lat=savedLocation?savedLocation.latitude:Number(currentHomeLatitude),lon=savedLocation?savedLocation.longitude:Number(currentHomeLongitude);
     rememberLocationRequested=Boolean(savedLocation)&&rememberedLocationPreference();
-    setRememberLocationButton(rememberLocationRequested);
+    updateRememberForgetButtons();
             if(revision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
     if(!Number.isFinite(lat)||!Number.isFinite(lon)){
                 const random=randomAtlanticLocation();
@@ -4275,11 +4349,11 @@ PAGE = b"""<!doctype html>
                 byId('location-longitude').value='';
                 initialiseLocationMap(random.latitude,random.longitude,2);
                 requestAnimationFrame(()=>{if(revision===locationDialogRevision&&locationMap)locationMap.invalidateSize(false);});
-                setForgetButtonsEnabled(false);
+                updateRememberForgetButtons();
                 locationStatus('No Location Remembered. Choose and confirm a location to resume location-based features.');
                 return;
       }
-            setForgetButtonsEnabled(true);
+        updateRememberForgetButtons();
       initialiseLocationMap(lat,lon);
       requestAnimationFrame(()=>{
                 if(revision!==locationDialogRevision||!byId('location-backdrop').classList.contains('open'))return;
@@ -4287,10 +4361,16 @@ PAGE = b"""<!doctype html>
                 if(inputRevision===locationInputRevision)setLocationCandidate(lat,lon,null,true);
       });
       locationStatus('Confirm the suggested location, choose the map, or use your device location.');
+            if(autoProceedLastKnown&&!savedLocation&&hasConfirmedLocation())scheduleLastKnownAutoProceed(lat,lon,revision);
     }
         async function restoreRememberedLocation(){
             const saved=rememberedLocation();
-            if(!saved||!rememberedLocationPreference()){ await openLocationSelector(); return; }
+            if(!saved){
+                const hasLastKnown=hasConfirmedLocation()&&currentHomeLatitude!==null&&currentHomeLongitude!==null&&Number.isFinite(Number(currentHomeLatitude))&&Number.isFinite(Number(currentHomeLongitude))&&Number(currentHomeLatitude)>=-90&&Number(currentHomeLatitude)<=90&&Number(currentHomeLongitude)>=-180&&Number(currentHomeLongitude)<=180;
+                await openLocationSelector(hasLastKnown);
+                return;
+            }
+            if(!rememberedLocationPreference()){ await openLocationSelector(); return; }
             try{
                 const response=await fetch('/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(saved)});
                 const data=await response.json();
@@ -4306,6 +4386,7 @@ PAGE = b"""<!doctype html>
             }catch(_){ await openLocationSelector(); }
         }
     function closeLocationSelector(){
+            cancelLastKnownAutoProceed();
             locationDialogRevision++;
       setLocationButtonBusy(false);
       byId('location-backdrop').classList.remove('open');
@@ -4322,6 +4403,7 @@ PAGE = b"""<!doctype html>
       button.setAttribute('aria-busy',String(busy));
     }
         function noteManualLocationEdit(){
+            cancelLastKnownAutoProceed();
             // Editing coordinates is an explicit choice that supersedes any
             // outstanding geolocation callback or automatic location POST.
             locationRequestRevision++;
@@ -4406,6 +4488,7 @@ PAGE = b"""<!doctype html>
             }
     }
     async function saveSelectedLocation(){
+            cancelLastKnownAutoProceed();
             const latitudeText=byId('location-latitude').value.trim(),longitudeText=byId('location-longitude').value.trim();
             if(!latitudeText||!longitudeText){
                 locationStatus('Enter both latitude and longitude before saving.',true);
@@ -4423,6 +4506,7 @@ PAGE = b"""<!doctype html>
         const response=await fetch('/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({latitude,longitude})});
         const data=await response.json();
         if(!response.ok)throw new Error(data.error||'Could not save location');
+            try{localStorage.setItem(confirmedLocationKey,'1');}catch(_){}
                 const responseRevision=Number(data.location_revision)||0;
             if(rememberLocationRequested){
                         if(saveRememberedLocation(latitude,longitude))setRememberedLocationPreference(true);
@@ -4854,6 +4938,7 @@ PAGE = b"""<!doctype html>
                     currentLocationRevision=Math.max(currentLocationRevision,Number(d.location_revision)||0);
           currentHomeLatitude=Number(d.home_latitude); currentHomeLongitude=Number(d.home_longitude);
           byId('settings-location-value').textContent=formatCoordinate(currentHomeLatitude)+', '+formatCoordinate(currentHomeLongitude);
+          updateRememberForgetButtons();
         }
         renderRouteMap(d);
         renderAircraftPhoto(d,hasAircraft);
@@ -4879,12 +4964,13 @@ PAGE = b"""<!doctype html>
         else if(mode==='provider_unavailable')byId('footer-status').textContent='Aircraft updates temporarily unavailable';
         else if(mode==='rate_limited')byId('footer-status').textContent='Aircraft updates delayed; retrying when permitted';
         else if(mode==='reconnecting')byId('footer-status').textContent='Reconnecting; waiting for aircraft data';
+        else if(d.tracking_active&&d.tracking_acquisition_outcome==='not_observed')byId('footer-status').textContent='Negative contact: selected aircraft not observed in the latest update';
         else if(d.position_state==='reported')byId('footer-status').textContent='Position reported '+formatObservationAge(d.position_age_seconds)+' ago';
         else if(d.position_state==='last_known')byId('footer-status').textContent='Last known position '+formatObservationAge(d.position_age_seconds)+' ago';
         else if(d.aircraft_id)byId('footer-status').textContent='Aircraft position unavailable';
-        else if(d.acquisition_status==='acquiring')byId('footer-status').textContent='Updating aircraft information';
-        else if(d.tracking_active&&d.tracking_acquisition_outcome==='not_observed')byId('footer-status').textContent='Selected aircraft not observed in the latest update';
-        else byId('footer-status').textContent='Updated '+d.updated;
+        else if(d.acquisition_status==='acquiring')byId('footer-status').textContent='Starting aircraft updates';
+        else { byId('footer-status').textContent=''; byId('footer-status').hidden=true; }
+        if(byId('footer-status').textContent)byId('footer-status').hidden=false;
         if(snapshotId){ requestAnimationFrame(()=>requestAnimationFrame(()=>{ window.__overheadSnapshotReady=true; })); }
       }catch(error){
                 if(requestRevision!==statusRequestRevision)return;
@@ -4903,6 +4989,7 @@ PAGE = b"""<!doctype html>
     document.addEventListener('keydown',trapModalTab);
     updateSoundButton();
     updateCommentaryButton();
+    updateRememberForgetButtons();
     refreshUnitSettings();
     byId('sound-toggle').addEventListener('click',toggleSound);
     byId('commentary-toggle').addEventListener('click',toggleCommentary);
@@ -4926,22 +5013,23 @@ PAGE = b"""<!doctype html>
         byId('forget-location-picker').addEventListener('click',forgetLocation);
     byId('location-activate').addEventListener('click',()=>useDeviceLocation(true,true));
     byId('location-manual').addEventListener('click',()=>{ locationRequestRevision++; locationLookupInFlight=false; setLocationButtonBusy(false); setLocationMode('manual'); pendingLocationMode='manual'; hideLocationActivation(); setSettings(true); openLocationSelector(); });
-    byId('location-latitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); });
-    byId('location-longitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); });
+    byId('location-latitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); updateRememberForgetButtons(); });
+    byId('location-longitude').addEventListener('input',()=>{ locationInputRevision++; noteManualLocationEdit(); updateRememberForgetButtons(); });
     byId('location-latitude').addEventListener('change',applyManualLocation);
     byId('location-longitude').addEventListener('change',applyManualLocation);
     byId('location-use-device').addEventListener('click',()=>useDeviceLocation(false,true));
     byId('location-save').addEventListener('click',saveSelectedLocation);
-    byId('remember-location').addEventListener('click',()=>{
-        if(byId('remember-location').getAttribute('aria-pressed')==='true'){
-            forgetRememberedLocation();
-        }else{
-            rememberLocationRequested=true;
-            setRememberLocationButton(true);
-        }
-    });
+    byId('location-auto-proceed-cancel').addEventListener('click',cancelLastKnownAutoProceed);
+    byId('remember-location').addEventListener('click',rememberSelectedLocation);
+    byId('settings-remember-location').addEventListener('click',rememberSelectedLocation);
     byId('location-close').addEventListener('click',closeLocationSelector);
     byId('location-backdrop').addEventListener('click',event=>{ if(event.target===byId('location-backdrop'))closeLocationSelector(); });
+    byId('location-backdrop').addEventListener('pointerdown',event=>{ if(!event.target.closest('#location-auto-proceed'))cancelLastKnownAutoProceed(); },true);
+    byId('location-backdrop').addEventListener('keydown',event=>{ if(event.target.id!=='location-auto-proceed-cancel')cancelLastKnownAutoProceed(); },true);
+    byId('location-backdrop').addEventListener('input',cancelLastKnownAutoProceed,true);
+    byId('location-backdrop').addEventListener('change',cancelLastKnownAutoProceed,true);
+    byId('location-backdrop').addEventListener('wheel',cancelLastKnownAutoProceed,true);
+    byId('location-backdrop').addEventListener('touchstart',cancelLastKnownAutoProceed,true);
     document.addEventListener('keydown',event=>{
       if(event.key!=='Escape')return;
       if(byId('snapshot-viewer').classList.contains('open'))closeSnapshotViewer();

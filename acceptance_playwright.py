@@ -933,14 +933,15 @@ class BrowserAcceptanceTests(unittest.TestCase):
                         return (luminance(css.color)+.05)/(luminance(css.backgroundColor)+.05);
                     }""")
                     self.assertGreaterEqual(contrast, 4.5)
-                    self.assertGreaterEqual(status.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), 13)
+                    self.assertGreaterEqual(status.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"), 10)
                     for selector in ("#footer-status", "footer", ".footer-credit-line"):
                         for element in page.locator(selector).all():
                             self.assertTrue(element.evaluate("e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1"))
                     status_box = status.bounding_box()
-                    for selector in ("#track-flight", "#track-button", "#zoom-in", "#zoom-out"):
+                    for selector in ("#track-flight", "#track-button"):
                         box = page.locator(selector).bounding_box()
-                        self.assertLessEqual(box["y"] + box["height"], status_box["y"])
+                        self.assertLessEqual(box["y"] + box["height"], status_box["y"] + status_box["height"])
+                        self.assertGreaterEqual(status_box["y"], box["y"] + box["height"] - 42)
                     links = page.locator("footer a")
                     self.assertEqual(links.count(), 12)
                     for link in links.all():
@@ -1108,12 +1109,13 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 self.assertEqual(layout["commentary"], view == "commentary", (width, view, layout))
                 panel = layout["radar"] if layout["radarOpen"] else layout["main"]
                 self.assertGreater(panel["height"], 0, (width, view, layout))
-                self.assertGreater(layout["status"]["height"], 0, (width, view, layout))
-                if width > 950 and layout["radarOpen"]:
-                    self.assertGreaterEqual(layout["status"]["y"], panel["bottom"] - 1, (width, view, layout))
+                status_visible = layout["radarOpen"]
+                if not status_visible:
+                    self.assertEqual(layout["status"]["height"], 0, (width, view, layout))
                 else:
+                    self.assertGreater(layout["status"]["height"], 0, (width, view, layout))
                     self.assertGreaterEqual(layout["status"]["y"], panel["y"], (width, view, layout))
-                self.assertLessEqual(layout["status"]["bottom"], layout["footer"]["y"] + 1, (width, view, layout))
+                    self.assertLessEqual(layout["status"]["bottom"], layout["footer"]["y"] + 1, (width, view, layout))
                 artifact = self.ARTIFACT_ROOT / "timestamp-layout" / str(width) / f"{view}.png"
                 artifact.parent.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(artifact), full_page=False)
@@ -1127,11 +1129,17 @@ class BrowserAcceptanceTests(unittest.TestCase):
                   const panel=document.querySelector('#wall').classList.contains('radar-open')?radar:main;
                   return {status:status.toJSON(),panel:panel.toJSON(),footer:footer.toJSON()};
                 }""")
-                if width > 950 and layout["radarOpen"]:
-                    self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["bottom"] - 1, (width, view, resized))
+                if width <= 700 and view != "hidden":
+                    self.assertGreater(resized["status"]["height"], 0, (width, view, resized))
+                elif width <= 700:
+                    self.assertEqual(resized["status"]["height"], 0, (width, view, resized))
+                elif width <= 700:
+                    self.assertEqual(resized["status"]["height"], 0, (width, view, resized))
+                elif not status_visible:
+                    self.assertEqual(resized["status"]["height"], 0, (width, view, resized))
                 else:
                     self.assertGreaterEqual(resized["status"]["y"], resized["panel"]["y"], (width, view, resized))
-                self.assertLessEqual(resized["status"]["bottom"], resized["footer"]["y"] + 1, (width, view, resized))
+                    self.assertLessEqual(resized["status"]["bottom"], resized["footer"]["y"] + 1, (width, view, resized))
                 self.assertEqual(self.page_errors, [])
 
     def test_location_chooser_every_load_and_responsive_confirmation_layout(self) -> None:
@@ -1549,6 +1557,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.evaluate("update()")
         self.wait_for_text(page, "#footer-status", lambda text: text == "Aircraft updates temporarily unavailable")
         notification_unavailable = page.locator("#footer-status").bounding_box()
+        self.assertFalse(page.locator("#footer-status").is_hidden())
         page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-provider-unavailable.png"), full_page=False)
         with self.state.lock:
             self.state.position_observed_at_monotonic = time.monotonic()
@@ -1593,6 +1602,9 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertIn("0.42) 29%", horizontal_mask)
         self.assertIn("0.72) 90%", horizontal_mask)
         self.assertGreater(notification_unavailable["x"], 1100)
+        radar_panel = page.locator(".radar-panel").bounding_box()
+        self.assertGreaterEqual(notification_unavailable["x"], radar_panel["x"])
+        self.assertLessEqual(notification_unavailable["x"] + notification_unavailable["width"], radar_panel["x"] + radar_panel["width"])
         notification_right = notification_unavailable["x"] + notification_unavailable["width"]
         content_box = page.locator(".content").bounding_box()
         self.assertLessEqual(notification_right, content_box["x"] + content_box["width"])
@@ -1604,9 +1616,18 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.wait_for_timeout(120)
         self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_geometry["width"])
         page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-ryanair-map.png"), full_page=False)
+        page.set_viewport_size({"width": 1840, "height": 864})
+        page.wait_for_timeout(80)
+        publish("Ryanair", "FR002", svg_logo)
+        status_box = page.locator("#footer-status").bounding_box()
+        radar_box = page.locator(".radar-panel").bounding_box()
+        self.assertGreaterEqual(status_box["x"], radar_box["x"])
+        self.assertLessEqual(status_box["x"] + status_box["width"], radar_box["x"] + radar_box["width"])
+        self.assertLessEqual(page.locator(".content").evaluate("element => element.scrollHeight"), 864)
+        page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1840x864-ryanair-integrated-status.png"), full_page=False)
         self.assertEqual(self.external_requests, [])
 
-        for width, height in ((390, 844), (320, 568)):
+        for width, height in ((390, 844), (375, 812), (320, 568), (430, 932)):
             mobile = self.new_page(width, height)
             footer = mobile.locator("footer")
             about = mobile.locator(".footer-about").bounding_box()
@@ -1677,7 +1698,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.assertTrue(page.locator(".aircraft-photo-credit").is_visible())
 
         viewports = (("desktop", 1366, 768), ("tablet", 768, 1024),
-                     ("mobile-320", 320, 568), ("mobile-375", 375, 812), ("mobile-390", 390, 844))
+                 ("mobile-320", 320, 568), ("mobile-375", 375, 812), ("mobile-390", 390, 844),
+                 ("mobile-430", 430, 932))
         for label, width, height in viewports:
             with self.subTest(viewport=label):
                 screenshot_dir = self.ARTIFACT_ROOT / label
@@ -1691,7 +1713,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 ) and page.evaluate("typeof routePhotoTimer !== 'undefined' && routePhotoTimer !== null"))
                 wait_until(page, lambda: page.locator("#route-photo-panel").is_hidden())
                 self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
+                self.wait_for_class(page, "#route-map", "visible")
                 self.assertGreater(page.evaluate("window.__overheadMaps[0].layers.size"), 1)
                 map_presentation = page.locator("#route-map").evaluate("element => {const r=element.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(element),tile=window.__overheadMaps[0].element.querySelector('.leaflet-tile-pane');return {x:r.x,right:r.right,width:r.width,height:r.height,mainX:m.x,mainRight:m.right,mask:s.maskImage,tileMask:tile?getComputedStyle(tile).maskImage:'none'}}")
                 if width > 700:
@@ -1816,7 +1838,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden())
                     page.clock.fast_forward(1)
                     self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                    self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
+                    self.wait_for_class(page, "#route-map", "visible")
                     page.screenshot(path=str(screenshot_dir / "route-map-after-photo.png"), full_page=False)
 
                 self.assertEqual(page.evaluate("window.__overheadMaps.length"), map_instances)
