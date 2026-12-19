@@ -1,9 +1,8 @@
 # Over-Head
 
-**Version 1.2.2 (stable)** — patch release clarifying unknown routes as
-**ROUTE UNKNOWN** and excluding an unreliable position-aware route lookup from
-normal resolution. The adjusted desktop map/photo layout and 30-second
-geographic, 15-second automatic-tracking and 45-second commentary timings remain.
+**Version 1.2.3 (stable)** — patch release widening the desktop aircraft
+photograph's horizontal inset from 14px to 28px per side, retaining its
+feathered edges and proportional cropping.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -53,7 +52,7 @@ viewport changes. Map framing adapts with Radar open or closed. The photograph
 initially uses the maximum available section height, bounded by the surrounding
 content; saved divider adjustments override that default. The route map is moved
 upward by 10% of its height without changing its dimensions. The desktop photo
-preserves proportional cropping, has a 14px inset on both sides, and uses
+preserves proportional cropping, has a 28px inset on both sides, and uses
 horizontal and automatic vertical feathering to blend into the display
 background. On mobile, the map frame uses the full
 route-visual width with a symmetric horizontal feather, and the existing mobile

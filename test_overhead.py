@@ -3034,7 +3034,7 @@ class VisitorSessionTests(unittest.TestCase):
     def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
         from version import APP_VERSION as AUTHORITATIVE_VERSION
 
-        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.2")
+        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.3")
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
         provider_calls = []
         with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
@@ -3061,7 +3061,7 @@ class VisitorSessionTests(unittest.TestCase):
         footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
         self.assertIn(b'href="/about">ABOUT</a>', footer)
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
-        self.assertIn(b"Over-Head v1.2.2", footer)
+        self.assertIn(b"Over-Head v1.2.3", footer)
         self.assertIn(f"Over-Head v{AUTHORITATIVE_VERSION}".encode(), footer)
         self.assertEqual(PAGE.count(b"Over-Head v"), 1)
 
