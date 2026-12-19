@@ -2783,9 +2783,6 @@ PAGE = b"""<!doctype html>
     .metric-history-value { min-width:0; overflow:hidden; text-overflow:ellipsis; color:rgba(108,154,172,.94); letter-spacing:.025em; }
     .radar-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto minmax(0,1fr) auto auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
     .radar-panel #radar { width:min(100%,calc(100vh - 300px)); max-width:100%; max-height:100%; }
-        @media (min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) {
-            .wall.radar-open .radar-panel #radar { width:100%; max-width:none; height:100%; max-height:none; }
-        }
     .wall.radar-open .radar-panel { display:grid; }
     .wall.settings-open .radar-panel { display:none; }
     .settings-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto 1fr auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
@@ -2964,7 +2961,7 @@ PAGE = b"""<!doctype html>
             .route-photo-panel { position:fixed; top:0; right:auto; bottom:auto; left:0; width:0; height:0; z-index:1; overflow:hidden; background:transparent; opacity:0; transition:opacity .55s ease; pointer-events:none; container-type:size; }
             .route-photo-panel img { --photo-feather:clamp(8px,calc(36px - 6cqh),36px); -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); }
             .route-photo-panel img { object-fit:cover; }
-            .route-photo-divider { display:block; position:fixed; z-index:6; width:0; height:18px; padding:0; transform:translateY(-50%); border:0; background:transparent; cursor:ns-resize; opacity:0; pointer-events:auto; touch-action:none; }
+            .route-photo-divider { display:block; position:fixed; z-index:1100; width:0; height:20px; padding:0; transform:translateY(-50%); border:0; background:transparent; cursor:row-resize; opacity:0; pointer-events:auto; touch-action:none; }
             .route-photo-divider[hidden] { display:none; }
             .route-photo-divider::after { content:""; position:absolute; top:50%; right:0; left:0; height:2px; transform:translateY(-50%); border-radius:2px; background:rgba(20,236,255,.62); box-shadow:0 0 8px rgba(20,236,255,.18); transition:background .15s ease,box-shadow .15s ease; }
             .route-photo-divider:hover,.route-photo-divider:focus-visible,.route-photo-divider.dragging { opacity:1; outline:none; }
@@ -4139,6 +4136,11 @@ PAGE = b"""<!doctype html>
             const panel=byId('route-photo-panel'),img=byId('aircraft-photo'),map=routeMapElement;
             if(!panel||!img)return;
             const desktopPresentation=window.matchMedia('(min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse))').matches;
+            for(const divider of [byId('route-photo-divider'),byId('route-photo-divider-bottom')]){
+                if(!divider)continue;
+                const parent=desktopPresentation?document.body:map.parentElement;
+                if(divider.parentElement!==parent)parent.appendChild(divider);
+            }
             if(routePhotoDesktopPresentation!==desktopPresentation){
                 clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoInPhotoView=false;
                 routePhotoDesktopPresentation=desktopPresentation; routePhotoRevision=''; routePhotoRequest++;
@@ -4291,7 +4293,7 @@ PAGE = b"""<!doctype html>
                                                     try{ localStorage.setItem('overhead.desktopPhotoHeightFraction',String(availableHeight?preferred/availableHeight:0)); }catch(_){ }
                                                 }else{
                                                       const shift=Math.max(0,Math.min(metricsShiftMax,event.clientY-metricsBaseTop));
-                                                    try{ localStorage.setItem('overhead.desktopMetricsShiftFraction',String(shiftMax?shift/shiftMax:0)); }catch(_){ }
+                                                    try{ localStorage.setItem('overhead.desktopMetricsShiftFraction',String(metricsShiftMax?shift/metricsShiftMax:0)); }catch(_){ }
                                                 }
                         layoutDesktopAircraftPhoto();
                     });
