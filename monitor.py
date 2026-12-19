@@ -2783,6 +2783,9 @@ PAGE = b"""<!doctype html>
     .metric-history-value { min-width:0; overflow:hidden; text-overflow:ellipsis; color:rgba(108,154,172,.94); letter-spacing:.025em; }
     .radar-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto minmax(0,1fr) auto auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
     .radar-panel #radar { width:min(100%,calc(100vh - 300px)); max-width:100%; max-height:100%; }
+        @media (min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) {
+            .wall.radar-open .radar-panel #radar { width:100%; max-width:none; height:100%; max-height:none; }
+        }
     .wall.radar-open .radar-panel { display:grid; }
     .wall.settings-open .radar-panel { display:none; }
     .settings-panel { display:none; min-width:0; min-height:0; padding:clamp(18px,1.8vw,30px); border:1px solid var(--line); border-radius:clamp(16px,2vw,32px); background:rgba(0,2,7,.78); grid-template-rows:auto 1fr auto; overflow:hidden; box-shadow:inset 0 0 60px rgba(20,236,255,.025),0 28px 80px rgba(0,0,0,.28); }
@@ -2958,10 +2961,18 @@ PAGE = b"""<!doctype html>
             .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 60px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
             #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
             .route-brand-name { width:92%; min-width:0; max-width:92%; white-space:normal; overflow-wrap:anywhere; }
-            .route-photo-panel { position:absolute; top:calc(clamp(316.8px,38.28vh,415.8px) - 15px); right:0; bottom:0; left:0; z-index:1; overflow:hidden; background:transparent; opacity:0; transition:opacity .55s ease; pointer-events:none; }
-            .wall.radar-open .route-photo-panel { top:calc(clamp(112px,12.5vh,132px) - 120px + clamp(277.2px,33vh,376.2px)); }
+            .route-photo-panel { position:fixed; top:0; right:auto; bottom:auto; left:0; width:0; height:0; z-index:1; overflow:hidden; background:transparent; opacity:0; transition:opacity .55s ease; pointer-events:none; container-type:size; }
+            .route-photo-panel img { --photo-feather:clamp(8px,calc(36px - 6cqh),36px); -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); }
+            .route-photo-panel img { object-fit:cover; }
+            .route-photo-divider { display:block; position:fixed; z-index:6; width:0; height:18px; padding:0; transform:translateY(-50%); border:0; background:transparent; cursor:ns-resize; opacity:0; pointer-events:auto; touch-action:none; }
+            .route-photo-divider[hidden] { display:none; }
+            .route-photo-divider::after { content:""; position:absolute; top:50%; right:0; left:0; height:2px; transform:translateY(-50%); border-radius:2px; background:rgba(20,236,255,.62); box-shadow:0 0 8px rgba(20,236,255,.18); transition:background .15s ease,box-shadow .15s ease; }
+            .route-photo-divider:hover,.route-photo-divider:focus-visible,.route-photo-divider.dragging { opacity:1; outline:none; }
+            .route-photo-divider:hover::after,.route-photo-divider:focus-visible::after,.route-photo-divider.dragging::after { background:rgba(20,236,255,.9); box-shadow:0 0 12px rgba(20,236,255,.34); }
+            .route-photo-divider-bottom::after { background:rgba(108,154,172,.48); box-shadow:0 0 6px rgba(108,154,172,.14); }
+            .route-photo-divider-bottom:hover::after,.route-photo-divider-bottom:focus-visible::after,.route-photo-divider-bottom.dragging::after { background:rgba(20,236,255,.82); box-shadow:0 0 10px rgba(20,236,255,.28); }
+            .wall .metrics { transform:translateY(var(--desktop-metrics-shift,0px)); }
             .route-photo-panel.is-visible { opacity:1; }
-            .route-photo-panel img { -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.015) 4%,rgba(0,0,0,.05) 10%,rgba(0,0,0,.16) 20%,rgba(0,0,0,.42) 32%,rgba(0,0,0,.78) 42%,#000 48%,#000 52%,rgba(0,0,0,.78) 58%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.16) 80%,rgba(0,0,0,.05) 90%,rgba(0,0,0,.015) 96%,transparent 100%); mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.015) 4%,rgba(0,0,0,.05) 10%,rgba(0,0,0,.16) 20%,rgba(0,0,0,.42) 32%,rgba(0,0,0,.78) 42%,#000 48%,#000 52%,rgba(0,0,0,.78) 58%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.16) 80%,rgba(0,0,0,.05) 90%,rgba(0,0,0,.015) 96%,transparent 100%); }
         }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
@@ -3374,7 +3385,7 @@ PAGE = b"""<!doctype html>
       <div class="idle-message" id="idle-message">Looking out&hellip;</div>
       <div class="tracking-message" id="tracking-message"></div>
       <section class="information">
-        <div class="flight-heading"><div class="flight-copy"><div class="callsign" id="callsign">-</div><div class="route-lookup-status" id="route-lookup-status" aria-live="polite" hidden></div><div class="identity"><span class="registration" id="registration"></span><span class="aircraft-name" id="aircraft-name"></span></div><div class="destination-summary" id="destination-summary" hidden></div></div><div class="route-visual"><div class="route-brand" id="route-brand"><span class="route-brand-name" id="route-brand-name"></span><img class="route-brand-logo" id="operator-logo" alt=""></div><div class="route-map" id="route-map" aria-label="Route map centred on the tracked aircraft"><div class="route-photo-panel" id="route-photo-panel" hidden><img id="aircraft-photo" alt=""><span class="aircraft-photo-credit">PHOTO &middot; AIRPORT-DATA.COM via ADSBDB</span></div></div></div></div>
+        <div class="flight-heading"><div class="flight-copy"><div class="callsign" id="callsign">-</div><div class="route-lookup-status" id="route-lookup-status" aria-live="polite" hidden></div><div class="identity"><span class="registration" id="registration"></span><span class="aircraft-name" id="aircraft-name"></span></div><div class="destination-summary" id="destination-summary" hidden></div></div><div class="route-visual"><div class="route-brand" id="route-brand"><span class="route-brand-name" id="route-brand-name"></span><img class="route-brand-logo" id="operator-logo" alt=""></div><div class="route-map" id="route-map" aria-label="Route map centred on the tracked aircraft"><div class="route-photo-panel" id="route-photo-panel" hidden><img id="aircraft-photo" alt=""><span class="aircraft-photo-credit">PHOTO &middot; AIRPORT-DATA.COM via ADSBDB</span></div></div><button class="route-photo-divider" id="route-photo-divider" type="button" aria-label="Resize aircraft photo area" title="Drag to resize aircraft photo" hidden></button><button class="route-photo-divider route-photo-divider-bottom" id="route-photo-divider-bottom" type="button" aria-label="Resize statistics area" title="Drag to resize statistics area" hidden></button></div></div>
         <div class="metrics">
           <div class="metric"><div class="metric-label">ALTITUDE</div><div class="metric-value" id="altitude">--</div><div class="metric-history" aria-label="Previous altitude values"><div class="metric-history-row"><span class="metric-history-age">30s</span><span class="metric-history-value" id="altitude-history-30">--</span></div><div class="metric-history-row"><span class="metric-history-age">60s</span><span class="metric-history-value" id="altitude-history-60">--</span></div><div class="metric-history-row"><span class="metric-history-age">90s</span><span class="metric-history-value" id="altitude-history-90">--</span></div></div></div>
           <div class="metric"><div class="metric-label">GROUND SPEED</div><div class="metric-value" id="speed">--</div><div class="metric-history" aria-label="Previous ground speed values"><div class="metric-history-row"><span class="metric-history-age">30s</span><span class="metric-history-value" id="speed-history-30">--</span></div><div class="metric-history-row"><span class="metric-history-age">60s</span><span class="metric-history-value" id="speed-history-60">--</span></div><div class="metric-history-row"><span class="metric-history-age">90s</span><span class="metric-history-value" id="speed-history-90">--</span></div></div></div>
@@ -4133,6 +4144,12 @@ PAGE = b"""<!doctype html>
                 routePhotoDesktopPresentation=desktopPresentation; routePhotoRevision=''; routePhotoRequest++;
                 panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
                 img.style.removeProperty('object-position');
+                panel.style.removeProperty('left'); panel.style.removeProperty('top'); panel.style.removeProperty('width'); panel.style.removeProperty('height');
+                const metrics=byId('wall').querySelector('.metrics'); if(metrics)metrics.style.removeProperty('--desktop-metrics-shift');
+                desktopMetricsShiftApplied=0;
+                const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+                if(divider)divider.hidden=!desktopPresentation;
+                if(lowerDivider)lowerDivider.hidden=!desktopPresentation;
             }
             if(desktopPresentation&&panel.parentElement!==map.parentElement)map.parentElement.insertBefore(panel,map.nextSibling);
             else if(!desktopPresentation&&panel.parentElement!==map)map.appendChild(panel);
@@ -4140,12 +4157,18 @@ PAGE = b"""<!doctype html>
             if(aircraftId!==routePhotoAircraftId){
                 clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoAircraftId=aircraftId; routePhotoRequest++;
                 routePhotoRevision=''; routePhotoInPhotoView=false; panel.hidden=true; map.classList.remove('photo-active'); img.removeAttribute('src');
+                const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+                if(divider)divider.hidden=true;
+                if(lowerDivider)lowerDivider.hidden=true;
             }
       const available=Boolean(d&&d.aircraft_photo_available);
             if(!hasAircraft||!available){
                 routePhotoRequest++;
                 clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoRevision=''; routePhotoInPhotoView=false;
                 panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active'); img.removeAttribute('src');
+                const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+                if(divider)divider.hidden=true;
+                if(lowerDivider)lowerDivider.hidden=true;
                 return;
             }
             if(desktopPresentation)img.style.objectPosition='min(calc(50% + 80px),100%) center';
@@ -4158,11 +4181,14 @@ PAGE = b"""<!doctype html>
             routePhotoRevision=revision;
             const request=++routePhotoRequest;
             panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
+            const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+            if(divider)divider.hidden=true;
+            if(lowerDivider)lowerDivider.hidden=true;
             if(desktopPresentation)map.classList.add('visible');
       img.alt=(String(d.registration||'Aircraft').trim()||'Aircraft')+' aircraft photo';
             img.onload=()=>{
                 if(request!==routePhotoRequest||aircraftId!==routePhotoAircraftId||img.getAttribute('src')!==url)return;
-                if(desktopPresentation){ panel.hidden=false; requestAnimationFrame(()=>panel.classList.add('is-visible')); }
+                if(desktopPresentation){ panel.hidden=false; layoutDesktopAircraftPhoto(); requestAnimationFrame(()=>panel.classList.add('is-visible')); }
                                 else{
                     clearInterval(routePhotoTimer); routePhotoInPhotoView=false; panel.hidden=true; map.classList.remove('photo-active');
                     routePhotoTimer=setInterval(()=>{
@@ -4176,10 +4202,107 @@ PAGE = b"""<!doctype html>
             img.onerror=()=>{
                 if(request!==routePhotoRequest||aircraftId!==routePhotoAircraftId)return;
                 clearInterval(routePhotoTimer); routePhotoTimer=null; panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
+                const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+                if(divider)divider.hidden=true;
+                if(lowerDivider)lowerDivider.hidden=true;
             };
             if(img.getAttribute('src')!==url)img.src=url;
             else if(img.complete&&img.naturalWidth)img.onload();
+            if(desktopPresentation&&!panel.hidden)layoutDesktopAircraftPhoto();
     }
+        let routePhotoLayoutFrame=0,desktopMetricsShiftApplied=0;
+        function layoutDesktopAircraftPhoto(){
+            if(!routePhotoDesktopPresentation)return;
+            cancelAnimationFrame(routePhotoLayoutFrame);
+            routePhotoLayoutFrame=requestAnimationFrame(()=>{
+                                const panel=byId('route-photo-panel'),map=routeMapElement,visual=map&&map.closest('.route-visual');
+                                const divider=byId('route-photo-divider'),lowerDivider=byId('route-photo-divider-bottom');
+                const metrics=byId('wall')&&byId('wall').querySelector('.metrics');
+                const information=byId('wall')&&byId('wall').querySelector('.information');
+                const brand=byId('route-brand'),flightCopy=byId('callsign')&&byId('callsign').closest('.flight-copy');
+                if(!panel||!map||!visual||!metrics||!information||!brand||!flightCopy)return;
+                if(panel.hidden){ if(divider)divider.hidden=true; if(lowerDivider)lowerDivider.hidden=true; return; }
+                const mapBox=map.getBoundingClientRect(),metricsBox=metrics.getBoundingClientRect();
+                const visualBox=visual.getBoundingClientRect(),informationBox=information.getBoundingClientRect();
+                const brandBox=brand.getBoundingClientRect(),flightBox=flightCopy.getBoundingClientRect();
+                const metricsBaseTop=metricsBox.top-desktopMetricsShiftApplied;
+                let metricsShift=0;
+                const metricsHeight=metricsBox.height;
+                const metricsShiftMax=Math.max(0,informationBox.bottom-metricsBaseTop-metricsHeight-12);
+                try{ const stored=Number(localStorage.getItem('overhead.desktopMetricsShiftFraction')); if(Number.isFinite(stored))metricsShift=stored*metricsShiftMax; }catch(_){ }
+                metricsShift=Math.max(0,Math.min(metricsShiftMax,metricsShift));
+                desktopMetricsShiftApplied=Math.round(metricsShift);
+                metrics.style.setProperty('--desktop-metrics-shift',desktopMetricsShiftApplied+'px');
+                const left=informationBox.left;
+                                const right=informationBox.right;
+                                const top=Math.max(mapBox.bottom,brandBox.bottom,flightBox.bottom,informationBox.top);
+                                const bottom=Math.min(metricsBaseTop+metricsShift,informationBox.bottom);
+                                const availableHeight=Math.max(0,bottom-top);
+                                let savedFraction=NaN;
+                                try{ savedFraction=Number(localStorage.getItem('overhead.desktopPhotoHeightFraction')); }catch(_){ }
+                                const preferred=Number.isFinite(savedFraction)&&savedFraction>0?availableHeight*Math.min(1,savedFraction):availableHeight*.42;
+                                const minPhotoHeight=Math.min(availableHeight,100);
+                                const photoHeight=Math.max(minPhotoHeight,Math.min(availableHeight,preferred));
+                                const dividerY=bottom-photoHeight;
+                                panel.style.left=Math.round(left)+'px';
+                                panel.style.top=Math.round(dividerY)+'px';
+                                panel.style.width=Math.max(0,Math.floor(right-left))+'px';
+                                panel.style.height=Math.max(0,Math.floor(bottom-dividerY))+'px';
+                                panel.style.setProperty('--photo-feather',Math.max(8,Math.min(36,36-6*(panel.getBoundingClientRect().height/100)))+'px');
+                                if(divider){
+                                    divider.hidden=availableHeight<=minPhotoHeight||right<=left;
+                                    divider.style.left=Math.round(left)+'px'; divider.style.top=Math.round(dividerY)+'px'; divider.style.width=Math.max(0,Math.floor(right-left))+'px';
+                                }
+                                if(lowerDivider){
+                                    lowerDivider.hidden=availableHeight<=minPhotoHeight||right<=left;
+                                    lowerDivider.style.left=Math.round(left)+'px'; lowerDivider.style.top=Math.round(bottom)+'px'; lowerDivider.style.width=Math.max(0,Math.floor(right-left))+'px';
+                                }
+            });
+        }
+        const routePhotoLayoutObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(layoutDesktopAircraftPhoto):null;
+        if(routePhotoLayoutObserver){
+            for(const selector of ['#wall','.information','.flight-heading','.flight-copy','.route-visual','#route-brand','#route-map','.metrics']){
+                const target=document.querySelector(selector); if(target)routePhotoLayoutObserver.observe(target);
+            }
+        }
+                                for(const routePhotoDivider of [byId('route-photo-divider'),byId('route-photo-divider-bottom')]){
+                                    if(!routePhotoDivider)continue;
+                    let photoDividerPointer=null;
+                    routePhotoDivider.addEventListener('pointerdown',event=>{
+                        if(!routePhotoDesktopPresentation||routePhotoDivider.hidden)return;
+                        event.preventDefault(); photoDividerPointer=event.pointerId; routePhotoDivider.setPointerCapture(event.pointerId); routePhotoDivider.classList.add('dragging');
+                    });
+                    routePhotoDivider.addEventListener('pointermove',event=>{
+                        if(photoDividerPointer!==event.pointerId)return;
+                        const map=routeMapElement,visual=map&&map.closest('.route-visual'),wall=byId('wall');
+                        const metrics=wall&&wall.querySelector('.metrics'),information=wall&&wall.querySelector('.information');
+                        if(!map||!visual||!metrics||!information)return;
+                        const mapBox=map.getBoundingClientRect(),metricsBox=metrics.getBoundingClientRect();
+                        const informationBox=information.getBoundingClientRect(),visualBox=visual.getBoundingClientRect();
+                        const brandBox=byId('route-brand').getBoundingClientRect();
+                        const flightBox=byId('callsign').closest('.flight-copy').getBoundingClientRect();
+                        const top=Math.max(mapBox.bottom,brandBox.bottom,flightBox.bottom,informationBox.top);
+                        const metricsBaseTop=metricsBox.top-desktopMetricsShiftApplied;
+                        const metricsShiftMax=Math.max(0,informationBox.bottom-metricsBaseTop-metricsBox.height-12);
+                        const bottom=Math.min(metricsBaseTop+desktopMetricsShiftApplied,informationBox.bottom,visualBox.bottom);
+                        const availableHeight=Math.max(0,bottom-top),minimum=Math.min(availableHeight,100);
+                                                if(routePhotoDivider.id==='route-photo-divider'){
+                                                    const preferred=Math.max(minimum,Math.min(availableHeight,bottom-event.clientY));
+                                                    try{ localStorage.setItem('overhead.desktopPhotoHeightFraction',String(availableHeight?preferred/availableHeight:0)); }catch(_){ }
+                                                }else{
+                                                      const shift=Math.max(0,Math.min(metricsShiftMax,event.clientY-metricsBaseTop));
+                                                    try{ localStorage.setItem('overhead.desktopMetricsShiftFraction',String(shiftMax?shift/shiftMax:0)); }catch(_){ }
+                                                }
+                        layoutDesktopAircraftPhoto();
+                    });
+                    const endPhotoDividerDrag=event=>{
+                        if(photoDividerPointer!==event.pointerId)return;
+                        photoDividerPointer=null; routePhotoDivider.classList.remove('dragging');
+                        if(routePhotoDivider.hasPointerCapture(event.pointerId))routePhotoDivider.releasePointerCapture(event.pointerId);
+                    };
+                    routePhotoDivider.addEventListener('pointerup',endPhotoDividerDrag);
+                    routePhotoDivider.addEventListener('pointercancel',endPhotoDividerDrag);
+                }
     function renderHeading(d,hasAircraft){
       const heading=byId('callsign'),lookup=byId('route-lookup-status');
       heading.replaceChildren();

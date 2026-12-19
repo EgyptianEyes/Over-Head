@@ -1,7 +1,7 @@
 # Over-Head
 
-**Version 1.1.0 (stable)** — improved aircraft-photo sizing and persistent
-photo/map presentation, with release refinements to branding and responsive fit.
+**Version 1.2.0 (stable)** — adds an adjustable three-section desktop route
+presentation, with responsive sizing and remembered divider positions.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -42,9 +42,14 @@ the identity position does not move when the representation changes. The route
 desktop map and airline branding retain their established positions; the map
 retains its asymmetric horizontal feather. Aircraft photos remain visible beside the
 map in the lower route-visual area, beneath flight text, branding and map, and
-above the metrics. On desktop the photograph uses the available space below the
-map while preserving its source aspect ratio; its expanded vertical feather
-blends the image edges into the display background. On mobile, the map frame uses the full
+above the metrics. On desktop, flight information and the map, the aircraft
+photograph, and statistics form three vertically adjustable sections. Two subtle
+dividers appear on hover and can be dragged vertically to resize adjacent
+sections. The layout sizes itself automatically until adjusted; divider
+proportions are then remembered in browser local storage and reapplied as the
+viewport changes. Map framing adapts with Radar open or closed. The photograph
+preserves its source aspect ratio, and its vertical feather blends image edges
+into the display background. On mobile, the map frame uses the full
 route-visual width with a symmetric horizontal feather, and the existing mobile
 photo layout is preserved. Metric cards reserve space for all 30-, 60- and
 90-second history rows. Status appears as the radar panel's final row, beneath
@@ -482,12 +487,19 @@ Double-clicking the display also toggles browser full screen.
 ## Radar, commentary and aircraft photographs
 
 When available, radar and aircraft commentary keep their existing presentation
-rotation. The route map and selected aircraft photograph occupy separate areas
-of the route visual and remain visible together when a photograph is available.
+rotation. On desktop, the route map and selected aircraft photograph occupy
+separate areas of the route visual and remain visible together when a photograph
+is available. Flight information/map, photograph and metrics are stacked as
+three vertical sections. Two subtle dividers become visible on hover; dragging
+them vertically redistributes space between adjacent sections. Sizing is
+automatic by default, while user-adjusted proportions are stored in localStorage
+and adapt to viewport changes. The layout works with Radar open or closed.
+Tablet and mobile presentation, including its existing photo/map rotation, is
+unchanged.
 The photograph is scaled proportionally with `contain`; a transparent
 background and vertical feather blend its edges into the display. On desktop,
-the photograph uses the available space below the map while preserving its
-source aspect ratio; mobile keeps the centred composition. The on-image credit
+the photograph preserves its source aspect ratio; mobile keeps the centred
+composition. The on-image credit
 identifies Airport-data.com via ADSBDB. A missing, rejected or failed-to-load
 photograph leaves the route map visible. Changing the selected aircraft clears
 the old photograph while the new aircraft's image is resolved. Image loading and
@@ -498,8 +510,8 @@ alternative resolutions for the aircraft's single supplied photograph; it does
 not provide a collection of distinct photographs to rotate. The application
 uses the full photo when available, otherwise the thumbnail, and caches the
 selected image locally. It therefore keeps that photograph continuously visible
-beside the route map rather than alternating it with the map. No additional
-provider requests are introduced for display or rotation.
+beside the route map on desktop rather than alternating it with the map. No
+additional provider requests are introduced for display or rotation.
 
 ## Flight snapshots
 
