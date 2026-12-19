@@ -1,8 +1,7 @@
 # Over-Head
 
-**Version 1.2.4 (stable)** — patch release moving the desktop airline/operator
-logo upward by 14px without changing its size, proportions or horizontal
-alignment.
+**Version 1.2.5 (stable)** — patch release widening the desktop aircraft-photo
+inset to 38px per side and moving the airline/operator logo up another 20px.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -52,7 +51,7 @@ viewport changes. Map framing adapts with Radar open or closed. The photograph
 initially uses the maximum available section height, bounded by the surrounding
 content; saved divider adjustments override that default. The route map is moved
 upward by 10% of its height without changing its dimensions. The desktop photo
-preserves proportional cropping, has a 28px inset on both sides, and uses
+preserves proportional cropping, has a 38px inset on both sides, and uses
 horizontal and automatic vertical feathering to blend into the display
 background. On mobile, the map frame uses the full
 route-visual width with a symmetric horizontal feather, and the existing mobile
