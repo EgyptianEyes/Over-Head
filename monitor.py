@@ -2955,11 +2955,13 @@ PAGE = b"""<!doctype html>
             .route-visual { z-index:1; }
             .route-brand { z-index:5; }
             .route-map { z-index:4; }
-            .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 60px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+            .wall:not(.radar-open):not(.settings-open) .route-map { top:calc(-15px - clamp(31.68px,3.828vh,41.58px)); }
+            .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px - clamp(27.72px,3.3vh,37.62px)); right:calc(clamp(24px,2.4vw,48px) - 60px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
             #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
             .route-brand-name { width:92%; min-width:0; max-width:92%; white-space:normal; overflow-wrap:anywhere; }
             .route-photo-panel { position:fixed; top:0; right:auto; bottom:auto; left:0; width:0; height:0; z-index:1; overflow:hidden; background:transparent; opacity:0; transition:opacity .55s ease; pointer-events:none; container-type:size; }
             .route-photo-panel img { --photo-feather:clamp(8px,calc(36px - 6cqh),36px); -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); }
+            .route-photo-panel img { left:14px; right:14px; width:calc(100% - 28px); -webkit-mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.18) 5px,rgba(0,0,0,.72) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.72) calc(100% - 11px),rgba(0,0,0,.18) calc(100% - 5px),transparent 100%),linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); mask-image:linear-gradient(to right,transparent 0,rgba(0,0,0,.18) 5px,rgba(0,0,0,.72) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.72) calc(100% - 11px),rgba(0,0,0,.18) calc(100% - 5px),transparent 100%),linear-gradient(to bottom,transparent 0,rgba(0,0,0,.03) var(--photo-feather),rgba(0,0,0,.18) calc(var(--photo-feather) * 1.8),rgba(0,0,0,.52) calc(var(--photo-feather) * 2.7),#000 calc(var(--photo-feather) * 3.5),#000 calc(100% - var(--photo-feather) * 3.5),rgba(0,0,0,.52) calc(100% - var(--photo-feather) * 2.7),rgba(0,0,0,.18) calc(100% - var(--photo-feather) * 1.8),rgba(0,0,0,.03) calc(100% - var(--photo-feather)),transparent 100%); -webkit-mask-composite:source-in; mask-composite:intersect; }
             .route-photo-panel img { object-fit:cover; }
             .route-photo-divider { display:block; position:fixed; z-index:1100; width:0; height:20px; padding:0; transform:translateY(-50%); border:0; background:transparent; cursor:row-resize; opacity:0; pointer-events:auto; touch-action:none; }
             .route-photo-divider[hidden] { display:none; }
@@ -4228,10 +4230,10 @@ PAGE = b"""<!doctype html>
                 const visualBox=visual.getBoundingClientRect(),informationBox=information.getBoundingClientRect();
                 const brandBox=brand.getBoundingClientRect(),flightBox=flightCopy.getBoundingClientRect();
                 const metricsBaseTop=metricsBox.top-desktopMetricsShiftApplied;
-                let metricsShift=0;
                 const metricsHeight=metricsBox.height;
                 const metricsShiftMax=Math.max(0,informationBox.bottom-metricsBaseTop-metricsHeight-12);
-                try{ const stored=Number(localStorage.getItem('overhead.desktopMetricsShiftFraction')); if(Number.isFinite(stored))metricsShift=stored*metricsShiftMax; }catch(_){ }
+                let metricsShift=metricsShiftMax;
+                try{ const raw=localStorage.getItem('overhead.desktopMetricsShiftFraction'); if(raw!==null){ const stored=Number(raw); if(Number.isFinite(stored))metricsShift=Math.max(0,Math.min(1,stored))*metricsShiftMax; } }catch(_){ }
                 metricsShift=Math.max(0,Math.min(metricsShiftMax,metricsShift));
                 desktopMetricsShiftApplied=Math.round(metricsShift);
                 metrics.style.setProperty('--desktop-metrics-shift',desktopMetricsShiftApplied+'px');
@@ -4241,8 +4243,8 @@ PAGE = b"""<!doctype html>
                                 const bottom=Math.min(metricsBaseTop+metricsShift,informationBox.bottom);
                                 const availableHeight=Math.max(0,bottom-top);
                                 let savedFraction=NaN;
-                                try{ savedFraction=Number(localStorage.getItem('overhead.desktopPhotoHeightFraction')); }catch(_){ }
-                                const preferred=Number.isFinite(savedFraction)&&savedFraction>0?availableHeight*Math.min(1,savedFraction):availableHeight*.42;
+                                try{ const raw=localStorage.getItem('overhead.desktopPhotoHeightFraction'); if(raw!==null)savedFraction=Number(raw); }catch(_){ }
+                                const preferred=Number.isFinite(savedFraction)&&savedFraction>=0?availableHeight*Math.min(1,savedFraction):availableHeight;
                                 const minPhotoHeight=Math.min(availableHeight,100);
                                 const photoHeight=Math.max(minPhotoHeight,Math.min(availableHeight,preferred));
                                 const dividerY=bottom-photoHeight;
