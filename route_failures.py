@@ -107,7 +107,8 @@ class RouteFailureLog:
                     attempt[key] = cls._text(candidate[key])
             for key in (
                 "endpoint", "method", "started_at_utc", "completed_at_utc",
-                "endpoint_parameters", "cache_decision", "raw", "alternative_identifier_decision",
+                    "endpoint_parameters", "cache_decision", "raw", "alternative_identifier_decision",
+                    "event",
             ):
                 if key in candidate:
                     attempt[key] = cls._safe_details(candidate[key])

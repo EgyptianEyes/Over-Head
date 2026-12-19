@@ -1,7 +1,7 @@
 # Over-Head
 
-**Version 1.2.0 (stable)** — adds an adjustable three-section desktop route
-presentation, with responsive sizing and remembered divider positions.
+**Version 1.2.1 (stable)** — maintenance release refining the adjustable
+desktop map and photograph layout.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -48,8 +48,12 @@ dividers appear on hover and can be dragged vertically to resize adjacent
 sections. The layout sizes itself automatically until adjusted; divider
 proportions are then remembered in browser local storage and reapplied as the
 viewport changes. Map framing adapts with Radar open or closed. The photograph
-preserves its source aspect ratio, and its vertical feather blends image edges
-into the display background. On mobile, the map frame uses the full
+initially uses the maximum available section height, bounded by the surrounding
+content; saved divider adjustments override that default. The route map is moved
+upward by 10% of its height without changing its dimensions. The desktop photo
+preserves proportional cropping, has a 14px inset on both sides, and uses
+horizontal and automatic vertical feathering to blend into the display
+background. On mobile, the map frame uses the full
 route-visual width with a symmetric horizontal feather, and the existing mobile
 photo layout is preserved. Metric cards reserve space for all 30-, 60- and
 90-second history rows. Status appears as the radar panel's final row, beneath
@@ -81,7 +85,7 @@ Over-Head ✈️ TFS to NCL
 ```
 
 If an aircraft is present but its route is unknown, the title uses
-`N/A to N/A`. With no aircraft it simply shows `Over-Head ✈️`.
+`ROUTE UNAVAILABLE`. With no aircraft it simply shows `Over-Head ✈️`.
 
 
 ## Mobile view
@@ -146,7 +150,7 @@ expanding the normal geographical query.
 
 ## Monitoring cadence
 
-Normal geographic discovery runs no more often than every 60 seconds.
+Normal geographic discovery runs no more often than every 30 seconds.
 Automatically selected aircraft are refreshed on a 15-second cadence, while an
 explicit **TRACK** target uses a 30-second cadence. Aircraft positions are
 considered fresh for at most 20 seconds when validating route candidates. The
@@ -232,9 +236,9 @@ coordinates are taken from the response or resolved through the local
 OurAirports data. The candidate must then pass the same independent check
 against the aircraft's current live position before it can be displayed.
 
-`/route-debug` attempt `source` names are `FlightAware AeroAPI`,
-`ADSB.lol routeset`, `ADSB.lol standing route`, and `ADSB.lol route`; cache
-reuse is reported as `cache`. For accepted free-provider results,
+Normal resolution tries the ADSB.lol standing route and then the routeset;
+the position-aware route API implementation is retained but not called. For
+accepted free-provider results,
 `route_source` appends `+ live validation` to the provider name. FlightAware's
 accepted `route_source` is `FlightAware AeroAPI`.
 
@@ -257,9 +261,9 @@ validator. Both airport coordinates and a valid current aircraft position are
 required. Validation checks that the aircraft is within a route corridor whose
 allowed great-circle triangle excess is clamped between 60 and 180 NM (10% of
 route length where that lies in the range); for routes shorter than 5 NM it
-instead requires the aircraft to be within 80 NM of an endpoint. Below 10,000
-ft, an otherwise plausible route is additionally rejected when the aircraft
-is more than 120 NM from both endpoints.
+instead requires the aircraft to be within 80 NM of an endpoint. A low-altitude
+aircraft is not rejected solely for being far from both endpoints when the
+independent route-corridor check passes.
 
 Routes are cached in:
 
@@ -303,7 +307,7 @@ Concurrent lookups for the same registration (or, without one, the same cache
 identity) are serialized; unrelated identities can resolve concurrently.
 
 When no trustworthy route is available, the heading remains a regular-weight,
-muted `N/A to N/A`. Over-Head does not invent departure, arrival or remaining
+muted `ROUTE UNAVAILABLE`. Over-Head does not invent departure, arrival or remaining
 flight times. These are Over-Head's own caches and cooldowns; they are not
 provider HTTP caching headers or a claim about upstream cache policy.
 
@@ -968,7 +972,7 @@ Open `https://demodomain.name/` in an active browser tab to begin monitoring.
 When no active display is connected, the status may remain `starting`, with API
 request counts at zero; that alone does not indicate a provider failure. The
 existing `config.json` is preserved across Git updates. Geographic discovery is
-now fixed at 60 seconds, automatic updates at 15 seconds and explicit TRACK
+now fixed at 30 seconds, automatic updates at 15 seconds and explicit TRACK
 updates at 30 seconds; older
 `refresh_seconds` values no longer slow these monitor schedules.
 
@@ -1034,12 +1038,12 @@ only when Over-Head is explicitly started with `--demo`.
 
 ### Aircraft polling and provider failover
 
-Normal geographic discovery uses one shared provider-backed slot every **60
-seconds**, regardless of the number of visitors: at most 1,440 scans/day before
+Normal geographic discovery uses one shared provider-backed slot every **30
+seconds**, regardless of the number of visitors: at most 2,880 scans/day before
 cooldowns and coverage sharing. Automatically selected aircraft use 15-second
 identity-targeted observations, leaving five seconds before the unchanged 20-second
 live-position cutoff. Explicit TRACK uses 30-second observations. Lookup identities
-remain eligible for refresh for one 60-second discovery cycle, independently of
+remain eligible for refresh for one 30-second discovery cycle, independently of
 live display eligibility; this does not keep expired coordinates on the radar. The first automatic
 targeted update uses the genuine geographic discovery observation; subsequent
 lookups are shared by identity. Inactive sessions are excluded, and distinct
@@ -1056,13 +1060,13 @@ position age, aircraft traffic patterns and outages.
 
 | Geographic interval | Area scans/day | Worst-case position-provider attempts/day | Modeled crossing detection |
 |---:|---:|---:|---:|
-| 60 seconds (current) | 1,440 | 2,880 | 99.5% |
+| 60 seconds | 1,440 | 2,880 | 99.5% |
 | 120 seconds | 720 | 1,440 | 98.4% |
-| 30 seconds | 2,880 | 5,760 | 99.8% |
+| 30 seconds (current) | 2,880 | 5,760 | 99.8% |
 
 This deterministic crossing model is geometry, not observed provider performance;
 it assumes continuous coverage and ignores feed coverage, position age and outages.
-The 60-second schedule is implemented, but provider-approved allowances for
+The 30-second schedule is implemented, but provider-approved allowances for
 these geographic and targeted request rates have not been independently verified.
 Browser status polling is not an aircraft observation.
 
@@ -1071,11 +1075,11 @@ coverage, the deterministic scheduler model is:
 
 | Active visitors | Average first-observation wait | Last first-observation wait | Per-visitor steady cadence | Peak queued visitors |
 |---:|---:|---:|---:|---:|
-| 1 | immediate | immediate | 1 minute | 0 |
-| 2 | 30 seconds | 1 minute | 2 minutes | 1 |
-| 5 | 2 minutes | 4 minutes | 5 minutes | 4 |
-| 10 | 4 minutes 30 seconds | 9 minutes | 10 minutes | 9 |
-| 64 | 31 minutes 30 seconds | 63 minutes | 64 minutes | 63 |
+| 1 | immediate | immediate | 30 seconds | 0 |
+| 2 | 15 seconds | 30 seconds | 1 minute | 1 |
+| 5 | 1 minute | 2 minutes | 2 minutes 30 seconds | 4 |
+| 10 | 2 minutes 15 seconds | 4 minutes 30 seconds | 5 minutes | 9 |
+| 64 | 15 minutes 45 seconds | 31 minutes 30 seconds | 32 minutes | 63 |
 
 Explicit tracking and automatic selected-aircraft updates have independent
 **30-second and 15-second per-target cadences**, respectively. Explicit TRACK
@@ -1208,7 +1212,7 @@ in-memory snapshots, not persistent location logs, and make no additional reques
 
 Existing installations keep the `refresh_seconds` value in their local
 `config.json`: updating code does not overwrite it. The value is retained for
-configuration compatibility, while monitor acquisition uses the fixed 60-second
+configuration compatibility, while monitor acquisition uses the fixed 30-second
 geographic, 15-second automatic and 30-second explicit TRACK schedules. ADSB.lol/ADSB.fi endpoint
 availability and provider permission for automatic hex lookups remain
 unverified; cooldowns, Retry-After handling and local request ceilings remain

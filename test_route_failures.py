@@ -564,7 +564,7 @@ class RouteFailureLogTests(unittest.TestCase):
         self.assertNotIn("geographical validation rejected", report_text)
         self.assertNotIn("aircraft position was used", report_text)
 
-    def test_real_route_store_report_captures_404_empty_routeset_and_unknown_codes(self):
+    def test_real_route_store_report_captures_404_and_empty_routeset(self):
         class Response(BytesIO):
             status = 200
 
@@ -576,26 +576,23 @@ class RouteFailureLogTests(unittest.TestCase):
         responses = iter((
             urllib.error.HTTPError("https://fixture.invalid/standing", 404, "not found", {}, None),
             Response(b""),
-            Response(json.dumps({"airport_codes": "unknown"}).encode()),
         ))
         with patch("monitor.urllib.request.urlopen", side_effect=lambda *_args, **_kwargs: next(responses)):
             self.assertEqual(routes.get(plane), {})
         debug = routes._current_lookup_debug()
-        self.assertEqual(debug["provider_request_count"], 3)
-        self.assertEqual(len(debug["request_events"]), 3)
+        self.assertEqual(debug["provider_request_count"], 2)
+        self.assertEqual(len(debug["request_events"]), 2)
         self.assertEqual(
-            [attempt["http_status"] for attempt in debug["attempts"] if attempt.get("requested")],
-            [404, 200, 200],
+            [event["http_status"] for event in debug["request_events"]],
+            [404, 200],
         )
         now = datetime.now(timezone.utc).timestamp()
         self.log.observe(plane, {}, debug, now=now)
         text = self.log.flight_report("EXS1HE", datetime.fromtimestamp(now, timezone.utc).date().isoformat())
         self.assertIn("ADSB.lol standing-route lookup returned HTTP 404", text)
         self.assertIn("ADSB.lol routeset returned no route data", text)
-        self.assertIn("airport codes returned: unknown", text)
-        self.assertIn("no airport pair was available for geographical validation", text)
         self.assertNotIn("geographical validation rejected", text)
-        self.assertIn("provider requests: 3", text)
+        self.assertIn("provider requests: 2", text)
 
     def test_report_correlates_completion_events_without_duplicate_lookup_or_requests(self):
         debug = self.debug("same-lookup", [{

@@ -875,7 +875,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.assertEqual(page.locator("#callsign").text_content(), "")
             finish_route.set()
             future.result(timeout=5)
-            self.wait_for_text(page, "#callsign", lambda text: text == "N/A to N/A")
+            self.wait_for_text(page, "#callsign", lambda text: text == "ROUTE UNAVAILABLE")
             self.assertTrue(page.locator("#route-lookup-status").is_hidden())
             self.assertEqual(self.state.payload["route_resolution_status"], "unresolved")
         finally:

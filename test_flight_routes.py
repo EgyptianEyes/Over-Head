@@ -56,25 +56,26 @@ class FlightRouteRegressionTests(unittest.TestCase):
 
     def respond(self, request, timeout):
         self.requests.append(request)
+        if request.get_method() == "GET":
+            return Response({})
         if request.get_method() == "POST":
-            return Response(status=201, body=b"")
-        callsign = request.full_url.split("/route/")[1].split("/")[0]
-        payload = self.fixture["normalised"] if callsign == "AMX8" else self.fixture["unknown"]
-        return Response(payload)
+            callsign = json.loads(request.data)["planes"][0]["callsign"]
+            payload = self.fixture["normalised"] if callsign == "AMX8" else self.fixture["unknown"]
+            return Response([payload], status=201)
+        raise AssertionError(f"Unexpected method: {request.get_method()}")
 
     def attempted_callsigns(self):
         return [
             json.loads(request.data)["planes"][0]["callsign"] if request.get_method() == "POST"
-            else request.full_url.split("/route/")[1].split("/")[0]
+            else request.full_url.rsplit("/", 1)[-1].removesuffix(".json")
             for request in self.requests
         ]
 
-    def test_original_unknown_then_normalised_route_passes_live_validation(self):
+    def test_original_unknown_then_normalised_routeset_passes_live_validation(self):
         route = self.store.get(self.plane)
         self.assertEqual(route["route"], "LHR to MEX")
-        self.assertEqual(route["route_source"], "ADSB.lol route + live validation")
-        self.assertEqual(self.attempted_callsigns(), ["AMX008", "AMX008", "AMX8", "AMX8"])
-        self.assertIn("/AMX8/51.517220/-7.161865", self.requests[-1].full_url)
+        self.assertEqual(route["route_source"], "ADSB.lol routeset + live validation")
+        self.assertEqual(self.attempted_callsigns(), ["AMX008", "AMX8"])
         for request, callsign in zip(self.requests, self.attempted_callsigns()):
             self.assertTrue(request.full_url.startswith("https://api.adsb.lol/"))
             if request.get_method() == "POST":
@@ -91,14 +92,14 @@ class FlightRouteRegressionTests(unittest.TestCase):
         self.assertTrue(attempt["airport_information_returned"])
         self.assertTrue(attempt["geographical_validation_passed"])
         self.assertTrue(attempt["accepted"])
-        self.assertIn("Accepted ADSB.lol route", debug["decision"])
+        self.assertIn("Accepted ADSB.lol routeset", debug["decision"])
 
     def test_unknown_route_negative_cache_suppresses_duplicate_requests_then_expires(self):
         aircraft = copy.deepcopy(self.plane)
         aircraft["flight"] = "OAT26"
         aircraft["hex"] = "408435"
         self.assertEqual(self.store.get(aircraft), {})
-        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(len(self.requests), 1)
 
         self.requests.clear()
         self.assertEqual(self.store.get(aircraft), {})
@@ -108,7 +109,7 @@ class FlightRouteRegressionTests(unittest.TestCase):
         key = self.store._cache_key(aircraft)
         self.store._failures[key] -= ROUTE_FAILURE_RETRY_SECONDS
         self.assertEqual(self.store.get(aircraft), {})
-        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(len(self.requests), 1)
         self.assertEqual(ROUTE_FAILURE_RETRY_SECONDS, 300)
 
     def test_success_is_persisted_under_original_identity_and_reused(self):
@@ -133,12 +134,21 @@ class FlightRouteRegressionTests(unittest.TestCase):
     def test_original_success_does_not_request_alternative(self):
         self.fixture["unknown"] = self.fixture["normalised"]
         self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
-        self.assertEqual(self.attempted_callsigns(), ["AMX008", "AMX008"])
+        self.assertEqual(self.attempted_callsigns(), ["AMX008"])
 
     def test_original_routeset_success_stops_lookup_chain(self):
         self.network.side_effect = [Response([self.fixture["normalised"]])]
         self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
         self.assertEqual(self.network.call_count, 1)
+
+    def test_routeset_success_does_not_make_unnecessary_api_fallback(self):
+        self.network.side_effect = [Response([self.fixture["normalised"]])]
+        with patch.object(
+            self.store, "_adsblol", side_effect=AssertionError("accepted routeset must stop fallback")
+        ) as route_api:
+            route = self.store.get(self.plane)
+        self.assertEqual(route["route"], "LHR to MEX")
+        route_api.assert_not_called()
 
     def test_safe_normalisation_for_general_callsigns(self):
         for callsign, alternative in (
@@ -161,15 +171,14 @@ class FlightRouteRegressionTests(unittest.TestCase):
                 {"iata": "MAN", "icao": "EGCC", "lat": 53.3537, "lon": -2.2750},
             ],
         }
-        self.network.side_effect = [Response(status=201, body=b""), Response(response)]
+        self.network.side_effect = [Response([response], status=201)]
 
         route = self.store.get(plane)
 
         self.assertEqual(route["route"], "LHR to MAN")
-        self.assertEqual(self.network.call_count, 2)
+        self.assertEqual(self.network.call_count, 1)
         requests = [call.args[0] for call in self.network.call_args_list]
         self.assertEqual(json.loads(requests[0].data)["planes"][0]["callsign"], "RYR99GN")
-        self.assertIn("/RYR99GN/52.700000/-1.000000", requests[1].full_url)
         self.assertEqual(self.store.debug_snapshot()["alternative_callsign"], "")
 
     def test_eag21c_explicit_airport_codes_resolve_without_airport_objects(self):
@@ -267,15 +276,14 @@ class FlightRouteRegressionTests(unittest.TestCase):
                 store._records.clear()
                 store._failures.clear()
                 with patch.object(store, "_adsblol_standing", return_value=standing_result) as standing, \
-                     patch.object(store, "_adsblol_routeset", return_value={}) as routeset, \
-                     patch.object(store, "_adsblol", return_value=fixture["provider_route"]) as route_api:
+                     patch.object(store, "_adsblol_routeset", return_value=fixture["provider_route"]) as routeset, \
+                     patch.object(store, "_adsblol", side_effect=AssertionError("position-aware fallback is disabled")):
                     route = store.get(fixture["aircraft"])
 
                 self.assertEqual(route["route"], "CWL to BHD")
-                self.assertEqual(route["route_source"], "ADSB.lol route + live validation")
+                self.assertEqual(route["route_source"], "ADSB.lol routeset + live validation")
                 standing.assert_called_once_with("EAG21C", fixture["aircraft"])
                 routeset.assert_called_once_with("EAG21C", fixture["aircraft"])
-                route_api.assert_called_once_with("EAG21C", fixture["aircraft"])
 
     def test_standing_route_errors_fall_through_to_validated_api_route(self):
         fixture = json.loads(
@@ -291,14 +299,14 @@ class FlightRouteRegressionTests(unittest.TestCase):
             with self.subTest(failure=type(failure).__name__, status=getattr(failure, "code", None)):
                 store = FlightRouteStore(self.cache_path, airports=FixtureAirports(fixture["airports"]))
                 store._records.clear()
-                with patch.object(store, "_adsblol_routeset", return_value={}), \
+                with patch.object(store, "_adsblol_routeset", return_value=fixture["provider_route"]) as routeset, \
                      patch.object(store, "_adsblol_standing", side_effect=failure), \
-                     patch.object(store, "_adsblol", return_value=fixture["provider_route"]) as route_api:
+                     patch.object(store, "_adsblol", side_effect=AssertionError("position-aware fallback is disabled")):
                     route = store.get(fixture["aircraft"])
 
                 self.assertEqual(route["route"], "CWL to BHD")
                 self.assertNotEqual(route["route_source"], "ADSB.lol standing route + live validation")
-                route_api.assert_called_once_with("EAG21C", fixture["aircraft"])
+                routeset.assert_called_once_with("EAG21C", fixture["aircraft"])
                 attempts = store.debug_snapshot()["attempts"]
                 standing_attempt = next(attempt for attempt in attempts if attempt["source"] == "ADSB.lol standing route")
                 self.assertEqual(standing_attempt["error"], type(failure).__name__)
@@ -314,12 +322,12 @@ class FlightRouteRegressionTests(unittest.TestCase):
             "fixture", 429, "standing data limited", {"Retry-After": "120"}, None,
         )
         with patch.object(store, "_adsblol_standing", side_effect=restricted), \
-             patch.object(store, "_adsblol_routeset", return_value={}), \
-             patch.object(store, "_adsblol", return_value=fixture["provider_route"]) as route_api:
+             patch.object(store, "_adsblol_routeset", return_value=fixture["provider_route"]) as routeset, \
+             patch.object(store, "_adsblol", side_effect=AssertionError("position-aware fallback is disabled")):
             route = store.get(fixture["aircraft"])
 
-        self.assertEqual(route["route_source"], "ADSB.lol route + live validation")
-        route_api.assert_called_once_with("EAG21C", fixture["aircraft"])
+        self.assertEqual(route["route_source"], "ADSB.lol routeset + live validation")
+        routeset.assert_called_once_with("EAG21C", fixture["aircraft"])
         self.assertGreater(store._adsblol_disabled_until["standing"], time.time())
         self.assertEqual(store._adsblol_disabled_until["api"], 0.0)
 
@@ -504,7 +512,7 @@ class FlightRouteRegressionTests(unittest.TestCase):
                 self.fixture["normalised"] = self.fixture["unknown"]
                 self.requests.clear()
                 self.assertEqual(self.store.get(self.plane), {})
-                self.assertEqual(self.attempted_callsigns(), [callsign, callsign])
+                self.assertEqual(self.attempted_callsigns(), [callsign])
                 self.assertEqual(self.plane["flight"], callsign)
 
     def test_implausible_normalised_route_is_rejected_despite_airport_codes(self):
@@ -518,7 +526,7 @@ class FlightRouteRegressionTests(unittest.TestCase):
 
     def test_no_live_position_rejects_candidate(self):
         self.plane.pop("lat")
-        with patch.object(self.store, "_adsblol", return_value=self.fixture["normalised"]):
+        with patch.object(self.store, "_adsblol_routeset", return_value=self.fixture["normalised"]):
             self.assertEqual(self.store.get(self.plane), {})
         self.assertEqual(self.store.debug_snapshot()["attempts"][-1]["reason"],
                          "aircraft has no valid live position")
@@ -538,8 +546,9 @@ class FlightRouteRegressionTests(unittest.TestCase):
                 self.store._records.clear()
                 self.requests.clear()
                 self.network.side_effect = [
-                    failure, Response(self.fixture["unknown"]),
-                    Response(status=201, body=b""), Response(self.fixture["normalised"]),
+                    failure,
+                    Response([self.fixture["normalised"]], status=201),
+                    Response([self.fixture["normalised"]], status=201),
                 ]
                 self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
                 self.assertIn("error", next(
@@ -548,23 +557,24 @@ class FlightRouteRegressionTests(unittest.TestCase):
                 ))
 
     def test_empty_201_routeset_is_no_data_not_json_error(self):
-        self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
-        attempts = self.store.debug_snapshot()["attempts"]
-        empty_attempts = [
-            attempt for attempt in attempts
-            if attempt["source"] in {"ADSB.lol routeset", "ADSB.lol route"}
-            and attempt["reason"] == "provider returned no route data"
+        self.network.side_effect = [
+            Response(status=201, body=b""),
+            Response([self.fixture["normalised"]], status=201),
+            Response([self.fixture["normalised"]], status=201),
         ]
-        self.assertEqual(len(empty_attempts), 2)
-        for attempt in empty_attempts:
-            self.assertEqual(attempt["reason"], "provider returned no route data")
-            self.assertNotIn("error", attempt)
+        self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
+        empty_attempts = [
+            event for event in self.store.debug_snapshot()["request_events"]
+            if event["source"] == "ADSB.lol routeset"
+            and event.get("response_summary", {}).get("route_data_returned") is False
+        ]
+        self.assertEqual(len(empty_attempts), 1)
+        self.assertNotIn("error", empty_attempts[0])
         self.assertEqual(self.store.get(dict(self.plane, r="XA-TEST"))["route"], "LHR to MEX")
 
     def test_nonempty_malformed_routeset_is_reported_and_lookup_continues(self):
         self.network.side_effect = [
-            Response(body=b"not json"), Response(self.fixture["unknown"]),
-            Response(body=b""), Response(self.fixture["normalised"]),
+            Response(body=b"not json"), Response([self.fixture["normalised"]], status=201),
         ]
         self.assertEqual(self.store.get(self.plane)["route"], "LHR to MEX")
         routeset_attempt = next(
@@ -593,10 +603,10 @@ class FlightRouteRegressionTests(unittest.TestCase):
         self.fixture["normalised"] = self.fixture["unknown"]
         with patch("monitor.time.time", return_value=1000):
             self.assertEqual(self.store.get(self.plane), {})
-        self.assertEqual(self.network.call_count, 4)
+        self.assertEqual(self.network.call_count, 2)
         with patch("monitor.time.time", return_value=1029):
             self.assertEqual(self.store.get(self.plane), {})
-        self.assertEqual(self.network.call_count, 4)
+        self.assertEqual(self.network.call_count, 2)
 
     def test_provider_forbidden_response_is_not_retried_via_another_endpoint(self):
         self.network.side_effect = urllib.error.HTTPError(
@@ -621,7 +631,7 @@ class FlightRouteRegressionTests(unittest.TestCase):
             futures = [executor.submit(resolve) for _ in range(2)]
             self.assertEqual([future.result(timeout=5)["route"] for future in futures],
                              ["LHR to MEX", "LHR to MEX"])
-        self.assertEqual(self.network.call_count, 4)
+        self.assertEqual(self.network.call_count, 2)
 
     def test_ui_and_aircraft_identity_keep_original_callsign(self):
         original = dict(self.plane)

@@ -1433,19 +1433,11 @@ class FlightRouteStore:
         allowed = max(60.0, min(180.0, direct * 0.10))
         accepted = excess <= allowed
 
-        # A low aircraft should normally be close to either its departure or
-        # arrival airport. This gives us extra protection against a stale route
-        # that happens to cross the aircraft's present position.
-        try:
-            altitude = float((plane or {}).get("alt_baro"))
-        except (TypeError, ValueError):
-            altitude = math.nan
         nearest_endpoint = min(from_origin, to_destination)
-        if accepted and math.isfinite(altitude) and altitude < 10000 and nearest_endpoint > 120:
-            accepted = False
-            reason = "low aircraft too far from route endpoints"
-        else:
-            reason = "within route corridor" if accepted else "outside route corridor"
+        # A provider route can be valid while the aircraft is still far from
+        # either endpoint, especially on long-haul flights. Keep the independent
+        # corridor check as the geographic plausibility safeguard.
+        reason = "within route corridor" if accepted else "outside route corridor"
 
         return accepted, {
             "reason": reason,
@@ -2320,14 +2312,12 @@ class FlightRouteStore:
                     "reason": "provider unavailable: no API key configured",
                 })
 
-            # Try the standing route, routeset, then the position-aware route lookup.
+            # Try the standing route, then routeset.
             free_route_attempts = (
                 ("ADSB.lol standing route", self._adsblol_standing,
                  "/routes/{prefix}/{callsign}.json", "GET"),
                 ("ADSB.lol routeset", self._adsblol_routeset,
                  "/api/0/routeset", "POST"),
-                ("ADSB.lol route", self._adsblol,
-                 "/api/0/route/{callsign}/{aircraft-position}", "GET"),
             )
             lookup_callsigns = [callsign]
             if debug["alternative_callsign"]:
@@ -2429,6 +2419,8 @@ class FlightRouteStore:
                             if exc.code in (403, 429) or retry is not None:
                                 minimum = 300 if exc.code == 403 else ROUTE_FAILURE_RETRY_SECONDS
                                 self._adsblol_disabled_until[cooldown_key] = time.time() + max(minimum, retry or 0)
+                        else:
+                            retry = None
                         diagnostic = {
                             "source": source_name,
                             "requested": bool(self._lookup_local.request_count),
@@ -2454,6 +2446,7 @@ class FlightRouteStore:
                             attempt["http_status"] = self._lookup_local.http_status
                     if not raw:
                         attempt["reason"] = "provider returned no route data"
+                        debug["attempts"].append(attempt)
                         self._record_diagnostic({
                             "source": source_name,
                             "requested": bool(attempt.get("requested")),
@@ -2489,6 +2482,7 @@ class FlightRouteStore:
                             f"provider returned no usable airport pair; airport codes: {', '.join(map(str, returned_codes))}"
                             if returned_codes else f"{source_name} returned no usable airport pair"
                         )
+                        debug["attempts"].append(attempt)
                         self._record_diagnostic({
                             "source": source_name,
                             "requested": bool(attempt.get("requested")),
@@ -2504,18 +2498,12 @@ class FlightRouteStore:
                         reason=detail["reason"],
                     )
                     if plausible:
+                        self._record_diagnostic(attempt)
                         self._remember_route(key, route)
                         debug["decision"] = f"Accepted {source_name} after independent live-position validation"
                         self._set_debug(debug)
                         return route
-                    self._record_diagnostic({
-                        "source": source_name,
-                        "requested": bool(attempt.get("requested")),
-                        "reason": detail.get("reason", "geographical validation rejected route"),
-                        "geographical_validation_passed": False,
-                        "validation": detail,
-                    })
-
+                    self._record_diagnostic(attempt)
             failed_at = time.time()
             with self._lock:
                 self._prune_failures(failed_at)
@@ -2549,13 +2537,13 @@ class FlightRouteStore:
         providers = [attempt for attempt in attempts if attempt.get("requested")]
         skipped = [attempt for attempt in attempts if attempt.get("skipped")]
         if rejected_geographically:
-            return "No trustworthy route: airport pairs were returned but rejected by geographical validation; route remains N/A to N/A."
+            return "No trustworthy route: airport pairs were returned but rejected by geographical validation; route remains unavailable."
         if not usable_pair:
             reason = "No provider returned a usable departure/destination airport pair"
             if not providers and skipped:
                 reason += "; all eligible providers were skipped or unavailable"
-            return reason + "; no geographical route match could be evaluated, so route remains N/A to N/A."
-        return "Provider data did not produce a validated airport pair; route remains N/A to N/A."
+            return reason + "; no geographical route match could be evaluated, so route remains unavailable."
+        return "Provider data did not produce a validated airport pair; route remains unavailable."
 
 
 CONFIG_REQUIRED_PAGE = b"""<!doctype html>
@@ -3466,9 +3454,9 @@ PAGE = b"""<!doctype html>
       const prefix='Over-Head '+String.fromCodePoint(0x2708,0xFE0F);
       const hasAircraft=Boolean(d&&d.aircraft_id);
       if(!hasAircraft){ document.title=prefix; return; }
-      const origin=String(d.origin||'N/A').trim().toUpperCase()||'N/A';
-      const destination=String(d.destination||'N/A').trim().toUpperCase()||'N/A';
-      document.title=prefix+' '+origin+' to '+destination;
+    const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE';
+    const destination=String(d.destination||'').trim().toUpperCase();
+    document.title=prefix+' '+(destination?origin+' to '+destination:origin);
     }
     const svgNS='http://www.w3.org/2000/svg';
     const radarRanges=Array.from({length:20},(_,i)=>(i+1)*5); let currentRadarRange=25;
@@ -3756,6 +3744,7 @@ PAGE = b"""<!doctype html>
       });
     }
     const ROTATION_INTERVAL_MS=15000;
+    const COMMENTARY_ROTATION_INTERVAL_MS=45000;
     const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const rotationViews=['radar','commentary'];
     let rotationView='radar',rotationStartedAt=Date.now();
@@ -3771,7 +3760,7 @@ PAGE = b"""<!doctype html>
       if(!wall||!wall.classList.contains('radar-open')||wall.classList.contains('settings-open'))return;
       const views=availableRotationViews();
       if(!views.includes(rotationView))rotationView='radar';
-      else if(Date.now()-rotationStartedAt>=ROTATION_INTERVAL_MS){
+    else if(Date.now()-rotationStartedAt>=(rotationView==='commentary'?COMMENTARY_ROTATION_INTERVAL_MS:ROTATION_INTERVAL_MS)){
         const currentIndex=rotationViews.indexOf(rotationView);
         rotationView=rotationViews.slice(currentIndex+1).concat(rotationViews.slice(0,currentIndex+1)).find(view=>views.includes(view))||'radar';
         rotationStartedAt=Date.now();
@@ -4319,7 +4308,7 @@ PAGE = b"""<!doctype html>
       renderDestinationSummary(d,hasAircraft);
       if(!hasAircraft){ heading.textContent=''; return; }
       if(routePending)return;
-      if(!routeKnown){ heading.textContent='N/A to N/A'; return; }
+    if(!routeKnown){ heading.textContent='ROUTE UNAVAILABLE'; return; }
       const airport=(side,code,country,available,revision)=>{
         const svg=document.createElementNS(svgNS,'svg'); svg.setAttribute('class','route-airport'); svg.setAttribute('viewBox','0 0 150 100'); svg.setAttribute('role','img'); svg.setAttribute('aria-label',String(code||''));
         const makeText=className=>{ const element=document.createElementNS(svgNS,'text'); element.setAttribute('class',className); element.setAttribute('x','75'); element.setAttribute('y','90'); element.setAttribute('text-anchor','middle'); element.setAttribute('font-family','Segoe UI,Arial,sans-serif'); element.setAttribute('font-size','112'); element.setAttribute('font-weight','800'); element.setAttribute('letter-spacing','-4'); element.setAttribute('textLength','144'); element.setAttribute('lengthAdjust','spacingAndGlyphs'); element.textContent=String(code||''); return element; };

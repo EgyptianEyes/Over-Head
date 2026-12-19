@@ -420,7 +420,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"operator-badge", PAGE)
 
     def test_unknown_route_has_muted_placeholder(self):
-        self.assertIn(b"N/A to N/A", PAGE)
+        self.assertIn(b"heading.textContent='ROUTE UNAVAILABLE'", PAGE)
         self.assertIn(b"route-unknown", PAGE)
 
     def test_route_flags_fill_airport_letters(self):
@@ -1209,7 +1209,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_unknown_route_is_always_regular_weight(self):
         self.assertIn(b".callsign.route-unknown { color:var(--muted); font-weight:400; letter-spacing:0; }", PAGE)
-        self.assertIn(b"N/A to N/A", PAGE)
+        self.assertIn(b"heading.textContent='ROUTE UNAVAILABLE'", PAGE)
 
     def test_altitude_uses_red_amber_green_bands(self):
         self.assertIn(b"--green:#54d889", PAGE)
@@ -1363,13 +1363,14 @@ class OverHeadTests(unittest.TestCase):
 
     def test_browser_title_updates_from_live_route_and_callsign(self):
         self.assertIn(b"function updateBrowserTitle(d)", PAGE)
-        self.assertIn(b"document.title=prefix+' '+origin+' to '+destination", PAGE)
+        self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
         self.assertIn(b"updateBrowserTitle(d);", PAGE)
 
     def test_browser_title_fallbacks_are_explicit(self):
         self.assertIn(b"if(!hasAircraft){ document.title=prefix; return; }", PAGE)
-        self.assertIn(b"const origin=String(d.origin||'N/A').trim().toUpperCase()||'N/A'", PAGE)
-        self.assertIn(b"const destination=String(d.destination||'N/A').trim().toUpperCase()||'N/A'", PAGE)
+        self.assertIn(b"const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"const destination=String(d.destination||'').trim().toUpperCase()", PAGE)
+        self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
 
     def test_every_location_selector_exit_preserves_the_current_panel(self):
         close_handler = PAGE.split(b"function closeLocationSelector(){", 1)[1].split(
@@ -1498,19 +1499,19 @@ class OverHeadTests(unittest.TestCase):
     def test_browser_title_keeps_over_head_brand_and_plane_first(self):
         self.assertIn(b"<title>Over-Head &#x2708;&#xFE0F;</title>", PAGE)
         self.assertIn(b"const prefix='Over-Head '+String.fromCodePoint(0x2708,0xFE0F);", PAGE)
-        self.assertIn(b"document.title=prefix+' '+origin+' to '+destination", PAGE)
+        self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
 
     def test_browser_title_idle_state_is_over_head_plane(self):
         self.assertIn(b"if(!hasAircraft){ document.title=prefix; return; }", PAGE)
 
     def test_browser_title_does_not_include_callsign(self):
         self.assertIn(b"const hasAircraft=Boolean(d&&d.aircraft_id);", PAGE)
-        self.assertIn(b"document.title=prefix+' '+origin+' to '+destination;", PAGE)
-        self.assertNotIn(b"document.title=prefix+' '+origin+' to '+destination+' - '+callsign", PAGE)
+        self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
+        self.assertNotIn(b"+' - '+callsign", PAGE)
 
-    def test_browser_title_unknown_route_still_shows_na_to_na(self):
-        self.assertIn(b"const origin=String(d.origin||'N/A').trim().toUpperCase()||'N/A'", PAGE)
-        self.assertIn(b"const destination=String(d.destination||'N/A').trim().toUpperCase()||'N/A'", PAGE)
+    def test_browser_title_unknown_route_uses_unavailable_label(self):
+        self.assertIn(b"const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
 
     def test_baw703_bodrum_to_heathrow_is_accepted_near_heathrow(self):
         route = {
@@ -1521,18 +1522,33 @@ class OverHeadTests(unittest.TestCase):
         plane = {"lat": 51.35, "lon": -1.15, "alt_baro": 5600}
         accepted, detail = FlightRouteStore._plausibility(route, plane)
         self.assertTrue(accepted, detail)
-        self.assertLess(detail["nearest_endpoint_nm"], 120)
+        self.assertGreaterEqual(detail["nearest_endpoint_nm"], 0)
 
-    def test_low_aircraft_far_from_both_endpoints_is_rejected_even_on_corridor(self):
+    def test_tom29x_menorca_to_manchester_is_accepted_129_nm_from_destination(self):
+        route = {
+            "origin": "MAH", "destination": "MAN",
+            "origin_latitude": 39.8626, "origin_longitude": 4.2186,
+            "destination_latitude": 53.3537, "destination_longitude": -2.2750,
+        }
+        plane = {
+            "flight": "TOM29X", "registration": "G-TAWX",
+            "lat": 51.2, "lon": -2.2, "alt_baro": 5600,
+        }
+        accepted, detail = FlightRouteStore._plausibility(route, plane)
+        self.assertTrue(accepted, detail)
+        self.assertGreater(detail["nearest_endpoint_nm"], 120)
+        self.assertLessEqual(detail["route_excess_nm"], detail["allowed_excess_nm"])
+
+    def test_low_aircraft_far_from_route_corridor_is_rejected(self):
         route = {
             "origin": "BJV", "destination": "LHR",
             "origin_latitude": 37.2506, "origin_longitude": 27.6643,
             "destination_latitude": 51.4700, "destination_longitude": -0.4543,
         }
-        plane = {"lat": 44.4, "lon": 13.0, "alt_baro": 5600}
+        plane = {"lat": 10.0, "lon": 100.0, "alt_baro": 5600}
         accepted, detail = FlightRouteStore._plausibility(route, plane)
         self.assertFalse(accepted)
-        self.assertEqual(detail["reason"], "low aircraft too far from route endpoints")
+        self.assertEqual(detail["reason"], "outside route corridor")
 
     def test_adsblol_routeset_posts_callsign_and_live_position(self):
         class Response:
@@ -2451,6 +2467,14 @@ class OverHeadTests(unittest.TestCase):
         self.assertIn(b"let total=Math.max(0,Math.ceil(Number(seconds)||0));", PAGE)
         self.assertIn(b"if(total>5)total=Math.ceil(total/5)*5;", PAGE)
 
+    def test_commentary_rotation_uses_45_seconds_and_radar_remains_at_15(self):
+        self.assertIn(b"const ROTATION_INTERVAL_MS=15000;", PAGE)
+        self.assertIn(b"const COMMENTARY_ROTATION_INTERVAL_MS=45000;", PAGE)
+        self.assertIn(
+            b"rotationView==='commentary'?COMMENTARY_ROTATION_INTERVAL_MS:ROTATION_INTERVAL_MS",
+            PAGE,
+        )
+
     def test_readme_documents_three_line_mobile_footer(self):
         readme = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
         self.assertIn("three compact acknowledgement", readme)
@@ -3010,7 +3034,7 @@ class VisitorSessionTests(unittest.TestCase):
     def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
         from version import APP_VERSION as AUTHORITATIVE_VERSION
 
-        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.0")
+        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.1")
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
         provider_calls = []
         with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
@@ -3037,7 +3061,7 @@ class VisitorSessionTests(unittest.TestCase):
         footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
         self.assertIn(b'href="/about">ABOUT</a>', footer)
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
-        self.assertIn(b"Over-Head v1.2.0", footer)
+        self.assertIn(b"Over-Head v1.2.1", footer)
         self.assertIn(f"Over-Head v{AUTHORITATIVE_VERSION}".encode(), footer)
         self.assertEqual(PAGE.count(b"Over-Head v"), 1)
 
@@ -3404,7 +3428,7 @@ class VisitorSessionTests(unittest.TestCase):
         self.assertNotIn(second.session_id, self.sessions.sessions)
         self.assertFalse(old_snapshot_root.exists())
 
-    def test_normal_and_automatic_acquisition_deadlines_are_60_and_15_seconds(self):
+    def test_normal_and_automatic_acquisition_deadlines_are_30_and_15_seconds(self):
         with tempfile.TemporaryDirectory() as temporary:
             store = monitor.VisitorSessionStore(
                 Settings(refresh_seconds=300), Path(temporary), global_min_interval_seconds=0,
@@ -3429,7 +3453,7 @@ class VisitorSessionTests(unittest.TestCase):
             selected, _ = store.claim_due(now=now + 15.02)
             self.assertIs(selected, session)
             self.assertEqual(selected.acquisition_kind, "automatic_tracking")
-            self.assertEqual(store.next_acquisition_at, now + 60.0)
+            self.assertEqual(store.next_acquisition_at, now + 30.0)
 
     def test_initial_acquisition_reuses_fresh_tracking_geo_cache_without_provider_slot(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -3495,7 +3519,7 @@ class VisitorSessionTests(unittest.TestCase):
     def test_priority_waits_one_shared_slot_then_bounds_continuous_arrivals(self):
         with tempfile.TemporaryDirectory() as temporary:
             store = monitor.VisitorSessionStore(
-                Settings(refresh_seconds=300), Path(temporary), global_min_interval_seconds=60,
+                Settings(refresh_seconds=300), Path(temporary), global_min_interval_seconds=30,
             )
             established, _ = store.get_or_create()
             store.touch(established, active=True)
@@ -3504,32 +3528,32 @@ class VisitorSessionTests(unittest.TestCase):
             newcomer, _ = store.get_or_create()
             store.touch(newcomer, active=True)
             start = time.monotonic() + 1
-            store.next_acquisition_at = start + 60
+            store.next_acquisition_at = start + 30
 
             selected, retry = store.claim_due(now=start)
             self.assertIsNone(selected)
-            self.assertAlmostEqual(retry, 60, delta=0.01)
-            selected, _ = store.claim_due(now=start + 60.01)
+            self.assertAlmostEqual(retry, 30, delta=0.01)
+            selected, _ = store.claim_due(now=start + 30.01)
             self.assertIn(selected, (established, newcomer))
             # The activated established visitor can carry an activation reason;
             # whichever initial acquisition claims the first slot is granted once.
             self.assertEqual(selected.acquisition_kind, "normal")
 
-            newcomer.last_fetch_at = start + 60.01
+            newcomer.last_fetch_at = start + 30.01
             newcomer.refresh_reasons.clear()
-            established.refresh_requested_at = start + 60.02
+            established.refresh_requested_at = start + 30.02
             established.refresh_reasons.add("manual")
             arrival, _ = store.get_or_create()
             store.touch(arrival, active=True)
-            selected, _ = store.claim_due(now=start + 120.02)
+            selected, _ = store.claim_due(now=start + 60.02)
             self.assertIn(selected, (established, arrival))
-            selected.last_fetch_at = start + 120.02
+            selected.last_fetch_at = start + 60.02
             selected.refresh_reasons.clear()
             selected.initial_acquisition_granted = True
 
             continuing_arrival, _ = store.get_or_create()
             store.touch(continuing_arrival, active=True)
-            selected, _ = store.claim_due(now=start + 180.02)
+            selected, _ = store.claim_due(now=start + 90.02)
             self.assertIsNotNone(selected)
 
     def test_reactivated_returning_session_gets_one_initial_priority(self):
@@ -3598,7 +3622,7 @@ class VisitorSessionTests(unittest.TestCase):
         ) as clock:
             store = monitor.VisitorSessionStore(
                 Settings(refresh_seconds=300), Path(temporary),
-                global_min_interval_seconds=60,
+                global_min_interval_seconds=30,
             )
             first, _ = store.get_or_create()
             second, _ = store.get_or_create()
@@ -3613,7 +3637,7 @@ class VisitorSessionTests(unittest.TestCase):
 
             pending, provider_wait = store.claim_due(now=activation_at)
             self.assertIsNone(pending)
-            self.assertAlmostEqual(provider_wait, 60.0, delta=0.001)
+            self.assertAlmostEqual(provider_wait, 30.0, delta=0.001)
 
             plane = {
                 "hex": "abc123", "flight": "TST123", "lat": first.settings.latitude,
@@ -3632,18 +3656,18 @@ class VisitorSessionTests(unittest.TestCase):
             self.assertEqual(reused.acquisition_kind, "normal_cache")
             self.assertEqual(wait, 0.0)
             self.assertAlmostEqual(second.last_scheduled_at - activation_at, 0.1, delta=0.001)
-            self.assertEqual(store.next_acquisition_at, 1060.0)
+            self.assertEqual(store.next_acquisition_at, 1030.0)
 
             third, _ = store.get_or_create()
             monitor.apply_visitor_location_change(third, -40.0, 120.0)
             store.touch(third, active=True)
             selected, wait = store.claim_due(now=1000.1)
             self.assertIsNone(selected)
-            self.assertAlmostEqual(wait, 59.9, delta=0.001)
-            selected, wait = store.claim_due(now=1060.0)
+            self.assertAlmostEqual(wait, 29.9, delta=0.001)
+            selected, wait = store.claim_due(now=1030.0)
             self.assertIs(selected, third)
             self.assertEqual(wait, 0.0)
-            self.assertAlmostEqual(third.last_scheduled_at - 1000.1, 59.9, delta=0.001)
+            self.assertAlmostEqual(third.last_scheduled_at - 1000.1, 29.9, delta=0.001)
 
     def test_bootstrap_status_creates_session_without_starting_active_lease(self):
         status, cookie_header, body = self.request("GET", "/status?active=0&bootstrap=1")

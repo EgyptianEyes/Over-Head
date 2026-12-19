@@ -72,11 +72,10 @@ A route is accepted only when Over-Head can resolve both airport coordinates and
 the aircraft's live position is geographically compatible with the
 origin-destination corridor.
 
-Additional protection applies below 10,000 ft: an otherwise plausible route is
-rejected when the aircraft is more than 120 NM from both route endpoints.
-
-This is intended to reject stale/reused callsign mappings while still accepting
-a current route that is consistent with the aircraft's actual position.
+Route plausibility uses the geographic corridor check; for airport pairs less
+than 5 NM apart, the aircraft must be within 80 NM of an endpoint. Endpoint
+distance and altitude are retained in diagnostics but do not independently
+reject an otherwise corridor-consistent long-haul route.
 
 Caching and retry behaviour
 ---------------------------
@@ -147,7 +146,7 @@ origin/destination using the provider stack above.
 
 Monitoring cadence
 ------------------
-Normal geographic discovery runs no more often than every 60 seconds.
+Normal geographic discovery runs no more often than every 30 seconds.
 Automatically selected aircraft are refreshed on a 15-second cadence, while
 an explicit TRACK target uses a 30-second cadence. Route validation requires a
 position no older than 20 seconds. The browser polls display status every
