@@ -1,8 +1,8 @@
 # Over-Head
 
-**Version 1.2.3 (stable)** — patch release widening the desktop aircraft
-photograph's horizontal inset from 14px to 28px per side, retaining its
-feathered edges and proportional cropping.
+**Version 1.2.4 (stable)** — patch release moving the desktop airline/operator
+logo upward by 14px without changing its size, proportions or horizontal
+alignment.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
