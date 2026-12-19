@@ -141,7 +141,6 @@ AIRCRAFT_NAMES = {
     "P28A": "PIPER PA-28 CHEROKEE", "PC12": "PILATUS PC-12",
 }
 
-
 def aircraft_name(type_code: Any, description: Any = None) -> str:
     """Expand a common ICAO aircraft designator into a readable model name."""
     if isinstance(description, str) and description.strip():
@@ -2752,7 +2751,7 @@ PAGE = b"""<!doctype html>
     .route-map { display:none; position:absolute; top:clamp(112px,12.5vh,132px); left:auto; right:clamp(-148px,calc(4vw - 126px),-40px); transform:none; width:clamp(480px,34vw,650px); height:clamp(250px,30vh,340px); overflow:hidden; border:0; border-radius:clamp(14px,1.5vw,22px); background:transparent; box-shadow:none; pointer-events:auto; z-index:0; }
     .route-map.visible { display:block; }
     #route-map::before { content:""; position:absolute; inset:0; z-index:250; pointer-events:none; border-radius:inherit; background:radial-gradient(ellipse at center,rgba(232,246,255,.20) 0%,rgba(108,154,172,.12) 30%,rgba(108,154,172,.045) 54%,rgba(108,154,172,0) 74%); mix-blend-mode:screen; }
-        #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
+    #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
     .route-map.leaflet-container { background:transparent; outline:0; border:0; box-shadow:none; cursor:default; }
 
     #route-map .leaflet-tile-pane { opacity:.78; filter:grayscale(1) sepia(.14) hue-rotate(132deg) saturate(.58) brightness(.62) contrast(1.62); }
@@ -2945,10 +2944,24 @@ PAGE = b"""<!doctype html>
     .wall.settings-open .callsign { font-size:clamp(64px,7.2vw,138px); }
     .wall:not(.radar-open) .route-visual { width:clamp(650px,40vw,760px); }
     .wall.radar-open .route-map { right:clamp(24px,2.4vw,48px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
-        @media (min-width:701px) and (min-height:501px) {
+    @media (min-width:701px) and (min-height:501px) {
             .route-brand { top:-50px; left:calc(50% + 30px); }
             .wall:not(.radar-open):not(.settings-open) .route-map { top:-15px; left:auto; right:clamp(-78px,calc(4vw - 56px),30px); transform:none; width:clamp(900px,64vw,1220px); height:clamp(316.8px,38.28vh,415.8px); border-radius:0; }
             .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 60px); }
+            }
+            @media (min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) {
+            .information { z-index:auto; }
+            .flight-copy { z-index:4; }
+            .route-visual { z-index:1; }
+            .route-brand { z-index:5; }
+            .route-map { z-index:4; }
+            .wall.radar-open .route-map { top:calc(clamp(112px,12.5vh,132px) - 120px); right:calc(clamp(24px,2.4vw,48px) - 60px); width:clamp(567.6px,38.28vw,739.2px); height:clamp(277.2px,33vh,376.2px); }
+            #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.04) 8%,rgba(0,0,0,.16) 18%,rgba(0,0,0,.42) 29%,rgba(0,0,0,.82) 39%,#000 46%,#000 82%,rgba(0,0,0,.72) 90%,rgba(0,0,0,.28) 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
+            .route-brand-name { width:92%; min-width:0; max-width:92%; white-space:normal; overflow-wrap:anywhere; }
+            .route-photo-panel { position:absolute; top:calc(clamp(316.8px,38.28vh,415.8px) - 15px); right:0; bottom:0; left:0; z-index:1; overflow:hidden; background:transparent; opacity:0; transition:opacity .55s ease; pointer-events:none; }
+            .wall.radar-open .route-photo-panel { top:calc(clamp(112px,12.5vh,132px) - 120px + clamp(277.2px,33vh,376.2px)); }
+            .route-photo-panel.is-visible { opacity:1; }
+            .route-photo-panel img { -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.015) 4%,rgba(0,0,0,.05) 10%,rgba(0,0,0,.16) 20%,rgba(0,0,0,.42) 32%,rgba(0,0,0,.78) 42%,#000 48%,#000 52%,rgba(0,0,0,.78) 58%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.16) 80%,rgba(0,0,0,.05) 90%,rgba(0,0,0,.015) 96%,transparent 100%); mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.015) 4%,rgba(0,0,0,.05) 10%,rgba(0,0,0,.16) 20%,rgba(0,0,0,.42) 32%,rgba(0,0,0,.78) 42%,#000 48%,#000 52%,rgba(0,0,0,.78) 58%,rgba(0,0,0,.42) 68%,rgba(0,0,0,.16) 80%,rgba(0,0,0,.05) 90%,rgba(0,0,0,.015) 96%,transparent 100%); }
         }
     .radar-zoom { display:flex; align-items:center; gap:clamp(8px,.7vw,12px); }
     .zoom-button { width:2.15em; height:2.15em; padding:0; display:grid; place-items:center; cursor:pointer; border:1px solid var(--line); border-radius:50%; background:rgba(20,236,255,.055); color:var(--cyan); font:700 clamp(15px,1.2vw,21px)/1 "Segoe UI",sans-serif; }
@@ -2989,6 +3002,7 @@ PAGE = b"""<!doctype html>
             .wall.radar-open .radar-track { flex:1 1 100%; }
             .wall.radar-open .radar-zoom { width:100%; justify-content:flex-end; }
             .wall.radar-open .radar-heading span { font-size:9px; letter-spacing:.06em; }
+                #route-map:not(.photo-active) { -webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%); mask-composite:intersect; }
         }
     @media (max-aspect-ratio:4/3) { .callsign { font-size:clamp(56px,15vw,130px); } }
     @media (min-width:701px) and (max-height:780px) {
@@ -3016,31 +3030,31 @@ PAGE = b"""<!doctype html>
       .header-tools { min-width:0; gap:5px; transform:none !important; }
       .sound-toggle,.commentary-toggle,.camera-toggle,.snapshots-toggle,.fullscreen-toggle,.settings-toggle { width:29px; height:29px; padding:6px; flex:0 0 29px; }
       .radar-toggle { min-height:29px; padding:.52em .68em; flex:0 0 auto; font-size:9px; letter-spacing:.09em; }
-      .live { flex:0 0 auto; gap:.35em; font-size:9px; letter-spacing:.06em; }
-      .live #mode { display:none; }
-      .live-dot { width:8px; height:8px; }
-      .content,
-      .wall.radar-open .content,
-      .wall.settings-open .content {
-        min-height:0;
-        display:grid;
-        grid-template-columns:minmax(0,1fr);
-        gap:0;
-      }
-      main {
-        position:relative;
-        min-width:0;
-        min-height:0;
-        width:100%;
-        height:100%;
-        overflow:hidden;
-        border-radius:14px;
-      }
-      .information {
-        position:absolute;
-        inset:0;
-        width:100%;
-        height:100%;
+            .live { flex:0 0 auto; gap:.35em; font-size:9px; letter-spacing:.06em; }
+            .live #mode { display:none; }
+            .live-dot { width:8px; height:8px; }
+            .content,
+            .wall.radar-open .content,
+            .wall.settings-open .content {
+                min-height:0;
+                display:grid;
+                grid-template-columns:minmax(0,1fr);
+                gap:0;
+            }
+            main {
+                position:relative;
+                min-width:0;
+                min-height:0;
+                width:100%;
+                height:100%;
+                overflow:hidden;
+                border-radius:14px;
+            }
+            .information {
+                position:absolute;
+                inset:0;
+                width:100%;
+                height:100%;
         min-width:0;
         min-height:0;
         padding:11px 12px;
@@ -3095,18 +3109,18 @@ PAGE = b"""<!doctype html>
         align-items:center;
         gap:2px;
       }
-      .registration {
-        width:100%;
-        text-align:center;
-        font-size:clamp(17px,5.3vw,23px);
-        letter-spacing:.06em;
-      }
-      .aircraft-name {
-        width:100%;
-        text-align:center;
-        font-size:clamp(14px,4.35vw,19px);
-        letter-spacing:.035em;
-      }
+            .registration {
+                width:100%;
+                text-align:center;
+                font-size:clamp(17px,5.3vw,23px);
+                letter-spacing:.06em;
+            }
+            .aircraft-name {
+                width:100%;
+                text-align:center;
+                font-size:clamp(14px,4.35vw,19px);
+                letter-spacing:.035em;
+            }
 
       .route-visual,
       .wall.radar-open .route-visual,
@@ -3123,24 +3137,24 @@ PAGE = b"""<!doctype html>
         min-height:0;
         overflow:hidden;
       }
-      .route-brand {
-        top:0;
-        width:100%;
+            .route-brand {
+                top:0;
+                width:100%;
                 height:var(--route-brand-height);
         background:linear-gradient(90deg,rgba(2,5,10,0) 0%,#02050a 7%,#02050a 93%,rgba(2,5,10,0) 100%);
       }
-      .route-brand-name { font-size:clamp(15px,4.8vw,20px); }
-      .route-brand-logo { max-height:31px; }
-    .route-map,
+            .route-brand-name { font-size:clamp(15px,4.8vw,20px); }
+            .route-brand-logo { max-height:31px; }
+        .route-map,
       .wall.radar-open .route-map,
       .wall.settings-open .route-map,
       .wall:not(.radar-open):not(.settings-open) .route-map {
-                top:var(--route-brand-height);
+        top:var(--route-brand-height);
                 left:0;
                 right:0;
         transform:none;
-                width:100%;
-                height:calc(100% - var(--route-brand-height));
+        width:100%;
+        height:calc(100% - var(--route-brand-height));
         min-height:0;
         border-radius:10px;
       }
@@ -3149,9 +3163,9 @@ PAGE = b"""<!doctype html>
                 -webkit-mask-composite:source-in;
                 mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.08) 5%,rgba(0,0,0,.32) 12%,rgba(0,0,0,.72) 20%,#000 29%,#000 71%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 88%,rgba(0,0,0,.08) 95%,transparent 100%),linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.08) 4%,rgba(0,0,0,.32) 11%,rgba(0,0,0,.72) 20%,#000 30%,#000 70%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.32) 89%,rgba(0,0,0,.08) 96%,transparent 100%);
                 mask-composite:intersect;
-            }
-      .route-map .leaflet-tooltip.route-label { font-size:8px; padding:2px 4px; }
-            .route-photo-panel img { object-position:center; }
+        }
+    .route-map .leaflet-tooltip.route-label { font-size:8px; padding:2px 4px; }
+    .route-photo-panel img { object-position:center; }
     .aircraft-photo-credit { right:5px; bottom:5px; font-size:5px; padding:.35em .45em; }
 
       .metrics,
@@ -3323,8 +3337,8 @@ PAGE = b"""<!doctype html>
     }
     @media (max-width:950px) and (max-height:500px) {
       .flight-heading { grid-template-rows:minmax(86px,1fr) 26px; gap:2px; }
-      .route-visual,
-      .wall.radar-open .route-visual,
+            .route-visual,
+            .wall.radar-open .route-visual,
       .wall.settings-open .route-visual,
             .wall:not(.radar-open) .route-visual { --route-brand-height:26px; height:26px; min-height:26px; }
       .route-brand-name { font-size:clamp(13px,2.3vw,18px); }
@@ -3511,7 +3525,7 @@ PAGE = b"""<!doctype html>
     function formatDistanceValue(value,digits=1){ const converted=distanceFromNm(value); return converted==null?'--':converted.toFixed(digits); }
     function smartDistanceNm(value,precise=false){ const converted=distanceFromNm(value); if(converted==null)return ''; const digits=precise||converted<1?2:converted<10?1:0; return converted.toFixed(digits)+' '+distanceUnitSpec().label; }
     const routeMapElement=byId('route-map'); let routeMap=null,routeMapLayers=[],routeMapRenderKey='';
-    let routePhotoAircraftId='',routePhotoRevision='',routePhotoTimer=null,routePhotoRequest=0,routePhotoInPhotoView=false,operatorLogoRequest=0;
+    let routePhotoAircraftId='',routePhotoRevision='',routePhotoTimer=null,routePhotoInPhotoView=false,routePhotoDesktopPresentation=null,routePhotoRequest=0,operatorLogoRequest=0;
     let routeFlowKey='',routeFlowStartedAt=Date.now();
     let currentHomeLatitude=null,currentHomeLongitude=null,currentLocationRevision=0;
     let pageLocationConfirmed=Boolean(snapshotId),lastLifecycleUpdateAt=0,lifecycleUpdateTimer=null;
@@ -4008,35 +4022,70 @@ PAGE = b"""<!doctype html>
       }
     }
     let operatorFitFrame=0;
-    function fitOperatorName(){
-      const element=byId('route-brand-name'),container=byId('route-brand');
-      if(!element||!container||!element.textContent||getComputedStyle(element).display==='none')return;
-      element.classList.add('measuring');
-      element.style.fontSize=''; element.style.textOverflow='clip'; element.removeAttribute('title');
-      const maximum=parseFloat(getComputedStyle(element).fontSize)||58;
-      const minimum=Math.min(maximum,window.matchMedia('(max-width:768px), (max-height:500px)').matches?11:18);
-      const availableWidth=Math.max(1,container.clientWidth*.92);
-      const availableHeight=Math.max(1,container.clientHeight*.82);
-      const range=document.createRange(); range.selectNodeContents(element);
-      const fits=size=>{
-        element.style.fontSize=size+'px';
-        const bounds=range.getBoundingClientRect();
-        return bounds.width<=availableWidth+.5&&bounds.height<=availableHeight+.5;
-      };
-      let low=minimum,high=maximum,best=minimum;
-      if(fits(minimum)){
-        for(let index=0;index<8;index++){
-          const candidate=(low+high)/2;
-          if(fits(candidate)){ best=candidate; low=candidate; }else high=candidate;
+        function fitOperatorName(){
+            const element=byId('route-brand-name'),container=byId('route-brand');
+            if(!element||!container||!element.textContent||getComputedStyle(element).display==='none')return;
+            if(!window.matchMedia('(min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse))').matches){
+                element.classList.add('measuring');
+                element.style.whiteSpace=''; element.style.overflowWrap=''; element.style.lineHeight=''; element.style.maxWidth='';
+                element.style.fontSize=''; element.style.textOverflow='clip'; element.removeAttribute('title');
+                const maximum=parseFloat(getComputedStyle(element).fontSize)||58;
+                const minimum=Math.min(maximum,window.matchMedia('(max-width:768px), (max-height:500px)').matches?11:18);
+                const availableWidth=Math.max(1,container.clientWidth*.92);
+                const availableHeight=Math.max(1,container.clientHeight*.82);
+                const range=document.createRange(); range.selectNodeContents(element);
+                const fits=size=>{
+                    element.style.fontSize=size+'px';
+                    const bounds=range.getBoundingClientRect();
+                    return bounds.width<=availableWidth+.5&&bounds.height<=availableHeight+.5;
+                };
+                let low=minimum,high=maximum,best=minimum;
+                if(fits(minimum)){
+                    for(let index=0;index<8;index++){
+                        const candidate=(low+high)/2;
+                        if(fits(candidate)){ best=candidate; low=candidate; }else high=candidate;
+                    }
+                    element.style.fontSize=Math.floor(best*10)/10+'px';
+                }else{
+                    element.style.fontSize=minimum+'px';
+                    element.style.textOverflow='ellipsis';
+                    element.title=element.textContent;
+                }
+                element.classList.remove('measuring');
+                return;
+            }
+            element.classList.add('measuring');
+            element.style.fontSize=''; element.style.whiteSpace=''; element.style.overflowWrap=''; element.style.lineHeight=''; element.style.maxWidth=''; element.style.textOverflow='clip'; element.removeAttribute('title');
+            const maximum=parseFloat(getComputedStyle(element).fontSize)||58;
+            const minimum=Math.min(maximum,13);
+            const availableWidth=Math.max(1,container.clientWidth*.92);
+            const availableHeight=Math.max(1,container.clientHeight*.82);
+            const range=document.createRange(); range.selectNodeContents(element);
+            const fits=size=>{
+                element.style.fontSize=size+'px';
+                element.style.maxWidth=Math.min(availableWidth,container.clientWidth)+'px';
+                element.getBoundingClientRect();
+                return element.scrollWidth<=availableWidth+.5&&element.scrollHeight<=availableHeight+.5;
+            };
+            let fitted=false;
+            for(let size=maximum;size>=minimum;size-=1){
+                if(fits(size)){ element.style.fontSize=size+'px'; fitted=true; break; }
+            }
+            if(!fitted){
+                element.style.fontSize=minimum+'px';
+                element.style.whiteSpace='normal';
+                element.style.overflowWrap='anywhere';
+                element.style.textOverflow='clip';
+                element.style.lineHeight='1em';
+                element.getBoundingClientRect();
+                while(element.getBoundingClientRect().height>availableHeight+.5&&parseFloat(element.style.fontSize)>11){
+                    element.style.fontSize=(parseFloat(element.style.fontSize)-1)+'px';
+                    element.getBoundingClientRect();
+                }
+            }
+            element.style.maxWidth=Math.min(availableWidth,container.clientWidth)+'px';
+            element.classList.remove('measuring');
         }
-        element.style.fontSize=Math.floor(best*10)/10+'px';
-      }else{
-        element.style.fontSize=minimum+'px';
-        element.style.textOverflow='ellipsis';
-        element.title=element.textContent;
-      }
-      element.classList.remove('measuring');
-    }
     function scheduleOperatorNameFit(){
       cancelAnimationFrame(operatorFitFrame);
       operatorFitFrame=requestAnimationFrame(()=>{ operatorFitFrame=requestAnimationFrame(fitOperatorName); });
@@ -4077,7 +4126,16 @@ PAGE = b"""<!doctype html>
     }
     function renderAircraftPhoto(d,hasAircraft){
             const panel=byId('route-photo-panel'),img=byId('aircraft-photo'),map=routeMapElement;
-      if(!panel||!img)return;
+            if(!panel||!img)return;
+            const desktopPresentation=window.matchMedia('(min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse))').matches;
+            if(routePhotoDesktopPresentation!==desktopPresentation){
+                clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoInPhotoView=false;
+                routePhotoDesktopPresentation=desktopPresentation; routePhotoRevision=''; routePhotoRequest++;
+                panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
+                img.style.removeProperty('object-position');
+            }
+            if(desktopPresentation&&panel.parentElement!==map.parentElement)map.parentElement.insertBefore(panel,map.nextSibling);
+            else if(!desktopPresentation&&panel.parentElement!==map)map.appendChild(panel);
             const aircraftId=hasAircraft?String(d.aircraft_id||''):'';
             if(aircraftId!==routePhotoAircraftId){
                 clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoAircraftId=aircraftId; routePhotoRequest++;
@@ -4087,31 +4145,37 @@ PAGE = b"""<!doctype html>
             if(!hasAircraft||!available){
                 routePhotoRequest++;
                 clearInterval(routePhotoTimer); routePhotoTimer=null; routePhotoRevision=''; routePhotoInPhotoView=false;
-                panel.hidden=true; map.classList.remove('photo-active'); img.removeAttribute('src'); return;
+                panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active'); img.removeAttribute('src');
+                return;
             }
+            if(desktopPresentation)img.style.objectPosition='min(calc(50% + 80px),100%) center';
       const revision=String(d.aircraft_photo_revision||'');
       const url='/aircraft-photo?v='+encodeURIComponent(revision)+snapshotAssetSuffix;
             if(routePhotoRevision===revision&&img.getAttribute('src')===url){
-                if(img.complete&&img.naturalWidth&&!routePhotoTimer)img.onload();
+                if(img.complete&&img.naturalWidth&&(desktopPresentation?!panel.classList.contains('is-visible'):!routePhotoTimer))img.onload();
                 return;
             }
             routePhotoRevision=revision;
             const request=++routePhotoRequest;
-            panel.hidden=true; map.classList.remove('photo-active'); map.classList.add('visible');
+            panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
+            if(desktopPresentation)map.classList.add('visible');
       img.alt=(String(d.registration||'Aircraft').trim()||'Aircraft')+' aircraft photo';
             img.onload=()=>{
                 if(request!==routePhotoRequest||aircraftId!==routePhotoAircraftId||img.getAttribute('src')!==url)return;
-                clearInterval(routePhotoTimer); routePhotoInPhotoView=false; panel.hidden=true; map.classList.remove('photo-active');
-                routePhotoTimer=setInterval(()=>{
-                    if(aircraftId!==routePhotoAircraftId||!img.complete||!img.naturalWidth)return;
-                    routePhotoInPhotoView=!routePhotoInPhotoView;
-                    panel.hidden=!routePhotoInPhotoView;
-                    map.classList.toggle('photo-active',routePhotoInPhotoView);
-                },10000);
+                if(desktopPresentation){ panel.hidden=false; requestAnimationFrame(()=>panel.classList.add('is-visible')); }
+                                else{
+                    clearInterval(routePhotoTimer); routePhotoInPhotoView=false; panel.hidden=true; map.classList.remove('photo-active');
+                    routePhotoTimer=setInterval(()=>{
+                        if(aircraftId!==routePhotoAircraftId||!img.complete||!img.naturalWidth)return;
+                        routePhotoInPhotoView=!routePhotoInPhotoView;
+                        panel.hidden=!routePhotoInPhotoView;
+                        map.classList.toggle('photo-active',routePhotoInPhotoView);
+                    },10000);
+                                }
             };
             img.onerror=()=>{
                 if(request!==routePhotoRequest||aircraftId!==routePhotoAircraftId)return;
-                clearInterval(routePhotoTimer); routePhotoTimer=null; panel.hidden=true; map.classList.remove('photo-active');
+                clearInterval(routePhotoTimer); routePhotoTimer=null; panel.hidden=true; panel.classList.remove('is-visible'); map.classList.remove('photo-active');
             };
             if(img.getAttribute('src')!==url)img.src=url;
             else if(img.complete&&img.naturalWidth)img.onload();
@@ -5048,7 +5112,7 @@ PAGE = b"""<!doctype html>
       cursorIdleTimer=setTimeout(()=>document.documentElement.classList.add('cursor-hidden'),10000);
     }
     if(!snapshotId){ document.addEventListener('mousemove',resetCursorIdle,{passive:true}); resetCursorIdle(); }
-    window.addEventListener('resize',()=>requestAnimationFrame(()=>{ fitSingleLine(byId('registration'),18); scheduleOperatorNameFit(); const logo=byId('operator-logo'); if(logo&&logo.complete&&logo.naturalWidth)fitLogoArtwork(logo); }));
+    window.addEventListener('resize',()=>requestAnimationFrame(()=>{ fitSingleLine(byId('registration'),18); scheduleOperatorNameFit(); if(lastDisplayStatus)renderAircraftPhoto(lastDisplayStatus,Boolean(lastDisplayStatus.aircraft_id)); const logo=byId('operator-logo'); if(logo&&logo.complete&&logo.naturalWidth)fitLogoArtwork(logo); }));
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(scheduleOperatorNameFit).observe(byId('route-brand'));
     function syncLocationViewportHeight(){
       const height=window.visualViewport?window.visualViewport.height:window.innerHeight;

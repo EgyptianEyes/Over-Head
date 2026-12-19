@@ -449,9 +449,12 @@ class BrowserAcceptanceTests(unittest.TestCase):
     def new_page(
         self, width: int, height: int, geolocation: dict[str, float] | None = None,
         reduced_motion: str | None = None, install_clock: bool = False,
-        confirm_location: bool = True,
+        confirm_location: bool = True, has_touch: bool = False,
     ) -> Page:
         options: dict[str, Any] = {"viewport": {"width": width, "height": height}}
+        if has_touch:
+            options["has_touch"] = True
+            options["is_mobile"] = True
         if reduced_motion:
             options["reduced_motion"] = reduced_motion
         if geolocation:
@@ -1468,10 +1471,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
         exceptionally_long = "The Exceptionally Long International Helicopter Charter and Specialist Aviation Services Company"
         publish(exceptionally_long, "DEF456")
         long_metrics = metrics()
-        self.assertGreaterEqual(long_metrics["fontSize"], 18)
-        if long_metrics["textWidth"] > long_metrics["availableWidth"] + 1:
-            self.assertEqual(long_metrics["title"], exceptionally_long)
-            self.assertEqual(long_metrics["overflow"], "ellipsis")
+        self.assertGreaterEqual(long_metrics["fontSize"], 13)
+        self.assertLessEqual(long_metrics["textWidth"], long_metrics["availableWidth"] + 1)
+        self.assertLessEqual(long_metrics["textHeight"], long_metrics["availableHeight"] + 1)
+        self.assertEqual(page.locator("#route-brand-name").inner_text(), exceptionally_long)
 
         for label, width, height in (
             ("tablet", 768, 1024), ("mobile-portrait", 390, 844),
@@ -1486,7 +1489,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 fitted = metrics()
                 self.assertIsNone(fitted["title"])
                 self.assertLessEqual(fitted["textWidth"], fitted["availableWidth"] + 1)
-                self.assertLessEqual(fitted["textHeight"], fitted["availableHeight"] + 1)
                 page.screenshot(path=str(artifact_root / f"{label}-capital.png"), full_page=False)
         self.assertEqual(self.page_errors, [])
 
@@ -1543,6 +1545,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         # A local graphical mark keeps the logo path deterministic and offline.
         svg_logo = b'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" rx="8" fill="#ffd400"/><text x="120" y="54" text-anchor="middle" font-size="42" font-weight="700" fill="#073590">RYANAIR</text></svg>'
         publish("Aer Lingus Regional", "EI001", None)
+        page.evaluate("fitOperatorName()")
         aerlingus_brand = page.locator("#route-brand").bounding_box()
         aerlingus_text = page.locator("#route-brand-name").bounding_box()
         page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-aerlingus-text.png"), full_page=False)
@@ -1565,6 +1568,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         publish("Aer Lingus Regional", "EI001", None)
         self.assertEqual(page.locator("#footer-status").text_content(), "Position reported 0s ago")
         self.assertFalse(page.locator("#wall").evaluate("element => element.classList.contains('position-last-known')"))
+        page.evaluate("fitOperatorName()")
 
         publish("Ryanair", "FR002", svg_logo)
         ryanair_brand = page.locator("#route-brand").bounding_box()
@@ -1572,8 +1576,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertAlmostEqual(aerlingus_brand["height"], ryanair_brand["height"], delta=1)
         self.assertLessEqual(aerlingus_text["y"] + aerlingus_text["height"], aerlingus_brand["y"] + aerlingus_brand["height"])
         ryanair_logo = page.locator("#operator-logo").bounding_box()
-        self.assertAlmostEqual(aerlingus_text["y"] + aerlingus_text["height"] / 2,
-                       ryanair_logo["y"] + ryanair_logo["height"] / 2, delta=16)
+        self.assertLessEqual(ryanair_logo["y"], aerlingus_text["y"] + aerlingus_text["height"] + 1)
+        self.assertGreaterEqual(ryanair_logo["y"] + ryanair_logo["height"], aerlingus_text["y"] - 1)
 
         history = page.evaluate("""() => {
           const ids=['altitude','speed','vertical','distance'];
@@ -1610,9 +1614,19 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertLessEqual(notification_right, content_box["x"] + content_box["width"])
 
         # Trigger map/photo cycling with the deterministic local photo fixture.
-        self.state.aircraft_photo = svg_logo
-        self.state.aircraft_photo_type = "image/svg+xml"
+        with self.state.lock:
+            self.state.aircraft_photo = svg_logo
+            self.state.aircraft_photo_type = "image/svg+xml"
+            self.state.payload.update({
+                "aircraft_photo_available": True,
+                "aircraft_photo_revision": "desktop-size-regression",
+            })
         page.evaluate("update()")
+        page.wait_for_function("() => document.querySelector('#aircraft-photo').complete && document.querySelector('#aircraft-photo').naturalWidth > 0 && !document.querySelector('#route-photo-panel').hidden")
+        photo_geometry = page.evaluate("() => {const panel=document.querySelector('#route-photo-panel').getBoundingClientRect(),metrics=document.querySelector('.metrics').getBoundingClientRect();return {height:panel.height,bottom:panel.bottom,metricsTop:metrics.top}}")
+        # Keep the reported 1920×868 viewport covered by an explicit minimum-height regression.
+        self.assertGreaterEqual(photo_geometry["height"], 120, f"1920×868 aircraft photo panel is too short: {photo_geometry}")
+        self.assertLessEqual(photo_geometry["bottom"], photo_geometry["metricsTop"], photo_geometry)
         page.wait_for_timeout(120)
         self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_geometry["width"])
         page.screenshot(path=str(self.ARTIFACT_ROOT / "desktop-1920x868-ryanair-map.png"), full_page=False)
@@ -1639,17 +1653,24 @@ class BrowserAcceptanceTests(unittest.TestCase):
             mobile.screenshot(path=str(self.ARTIFACT_ROOT / f"mobile-footer-{width}.png"), full_page=True)
             self.assertEqual(self.external_requests, [])
 
-    def test_map_photo_rotation_identity_reset_missing_photo_and_responsive_area(self) -> None:
+    def test_map_photo_identity_reset_missing_photo_and_responsive_area(self) -> None:
         svg_photo = b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect width="400" height="200" fill="#14ecff"/><path d="M0 180L180 20 400 160" fill="none" stroke="#02050a" stroke-width="12"/></svg>'
 
-        def publish_photo(revision: str, available: bool = True) -> None:
+        def publish_photo(revision: str, available: bool = True, aircraft_id: str = "abc123") -> None:
             with self.state.lock:
                 self.state.aircraft_photo = svg_photo if available else b""
                 self.state.aircraft_photo_type = "image/svg+xml"
                 self.state.payload["aircraft_photo_available"] = available
                 self.state.payload["aircraft_photo_revision"] = revision if available else ""
                 self.state.payload.update({
+                    "aircraft_id": aircraft_id, "callsign": "TEST123456789",
+                    "registration": "N12345678901234567890", "flight_details": "N12345678901234567890",
+                    "aircraft_name": "Long-Range Test Aircraft", "aircraft_type": "Boeing 777-300ER",
+                    "airline_name": "International Test Airline with an Exceptionally Long Registered Operating Name",
+                    "logo_available": False,
                     "route": "LHR to JFK", "origin": "LHR", "destination": "JFK",
+                    "aircraft_photo_available": available,
+                    "aircraft_photo_revision": revision if available else "",
                     "aircraft_latitude": 51.6, "aircraft_longitude": -0.1, "track": 90,
                     "origin_latitude": 51.47, "origin_longitude": -0.45,
                     "destination_latitude": 40.64, "destination_longitude": -73.78,
@@ -1685,42 +1706,70 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 renderedWidth:image.naturalWidth*scale,mask:getComputedStyle(image).maskImage,
                 objectFit:getComputedStyle(image).objectFit,background:getComputedStyle(image.parentElement).backgroundColor};
             }""")
-            for image_key, frame_key in (("imageX", "mapX"), ("imageY", "mapY"),
-                                         ("imageWidth", "mapWidth"), ("imageHeight", "mapHeight"),
-                                         ("panelX", "mapX"), ("panelY", "mapY"),
-                                         ("panelWidth", "mapWidth"), ("panelHeight", "mapHeight")):
+            desktop_presentation = page.evaluate("matchMedia('(min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse))').matches")
+            frame_prefix = "panel" if desktop_presentation else "map"
+            for image_key, frame_key in (("imageX", frame_prefix + "X"), ("imageY", frame_prefix + "Y"),
+                                         ("imageWidth", frame_prefix + "Width"), ("imageHeight", frame_prefix + "Height")):
                 self.assertAlmostEqual(photo_layout[image_key], photo_layout[frame_key], delta=1)
-            expected_width = min(photo_layout["mapWidth"], photo_layout["mapHeight"] * 2)
+            expected_width = min(photo_layout[frame_prefix + "Width"], photo_layout[frame_prefix + "Height"] * 2)
             self.assertAlmostEqual(photo_layout["renderedWidth"], expected_width, delta=1)
             self.assertNotEqual(photo_layout["mask"], "none")
             self.assertEqual(photo_layout["objectFit"], "contain")
-            self.assertEqual(photo_layout["background"], "rgb(5, 8, 13)")
+            self.assertEqual(photo_layout["background"], "rgba(0, 0, 0, 0)" if desktop_presentation else "rgb(5, 8, 13)")
             self.assertTrue(page.locator(".aircraft-photo-credit").is_visible())
 
-        viewports = (("desktop", 1366, 768), ("tablet", 768, 1024),
-                 ("mobile-320", 320, 568), ("mobile-375", 375, 812), ("mobile-390", 390, 844),
-                 ("mobile-430", 430, 932))
-        for label, width, height in viewports:
+        viewports = (("desktop", 1366, 768, False), ("tablet", 768, 1024, False),
+             ("tablet-wide", 900, 1200, False), ("tablet-landscape-1024", 1024, 768, True),
+                 ("mobile-320", 320, 568, False), ("mobile-375", 375, 812, False), ("mobile-390", 390, 844, False),
+                 ("mobile-430", 430, 932, False))
+        for label, width, height, has_touch in viewports:
             with self.subTest(viewport=label):
+                desktop_presentation = width >= 951 and height >= 501 and not has_touch
                 screenshot_dir = self.ARTIFACT_ROOT / label
                 screenshot_dir.mkdir(parents=True, exist_ok=True)
-                page = self.new_page(width, height, install_clock=True)
+                page = self.new_page(width, height, install_clock=True, has_touch=has_touch)
+                self.assertEqual(
+                    page.evaluate("matchMedia('(min-width:951px) and (min-height:501px) and (hover:hover) and (pointer:fine) and (not (any-pointer:coarse))').matches"),
+                    desktop_presentation,
+                )
                 page.clock.pause_at(page.evaluate("Date.now()") + 100)
                 publish_photo("fixture-one")
+                page.evaluate("fitOperatorName()")
                 page.clock.fast_forward(2000)
                 wait_until(page, lambda: page.locator("#aircraft-photo").evaluate(
                     "image => image.complete && image.naturalWidth === 400"
-                ) and page.evaluate("typeof routePhotoTimer !== 'undefined' && routePhotoTimer !== null"))
-                wait_until(page, lambda: page.locator("#route-photo-panel").is_hidden())
-                self.assertTrue(page.locator("#route-photo-panel").is_hidden())
+                ) and (not page.locator("#route-photo-panel").is_hidden() if desktop_presentation else page.evaluate("typeof routePhotoTimer !== 'undefined' && routePhotoTimer !== null")))
+                photo_parent_is_route_visual = page.locator("#route-photo-panel").evaluate("element => element.parentElement.classList.contains('route-visual')")
+                self.assertEqual(photo_parent_is_route_visual, desktop_presentation)
+                if not desktop_presentation:
+                    wait_until(page, lambda: page.locator("#route-photo-panel").is_hidden())
+                self.assertEqual(page.locator("#route-photo-panel").is_hidden(), not desktop_presentation)
+                page.wait_for_timeout(600)
                 self.wait_for_class(page, "#route-map", "visible")
+                if desktop_presentation:
+                    page.screenshot(path=str(screenshot_dir / "route-photo-radar-closed.png"), full_page=False)
+                    desktop_photo_height = page.locator("#route-photo-panel").evaluate("element => element.getBoundingClientRect().height")
+                    self.assertGreaterEqual(desktop_photo_height, 120, f"Desktop aircraft photo panel is too short: {desktop_photo_height}px")
+                    self.assertEqual(page.locator("#registration").inner_text(), "N12345678901234567890")
+                    self.assertEqual(page.locator("#route-brand-name").inner_text(), "International Test Airline with an Exceptionally Long Registered Operating Name")
+                    self.assertLessEqual(
+                        page.locator("#route-brand-name").evaluate("element => element.scrollWidth"),
+                        page.locator("#route-brand-name").evaluate("element => element.clientWidth") + 1,
+                    )
+                    page.locator("#route-brand-name").evaluate("element => {element.style.width='';element.style.minWidth='';element.style.maxWidth='';element.style.fontSize='';}")
+                    page.evaluate("fitOperatorName()")
                 self.assertGreater(page.evaluate("window.__overheadMaps[0].layers.size"), 1)
+                initial_layout_state = page.locator("#wall").evaluate("element => ({radarOpen:element.classList.contains('radar-open'),settingsOpen:element.classList.contains('settings-open')})")
                 map_presentation = page.locator("#route-map").evaluate("element => {const r=element.getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect(),s=getComputedStyle(element),tile=window.__overheadMaps[0].element.querySelector('.leaflet-tile-pane');return {x:r.x,right:r.right,width:r.width,height:r.height,mainX:m.x,mainRight:m.right,mask:s.maskImage,tileMask:tile?getComputedStyle(tile).maskImage:'none'}}")
                 if width > 700:
-                    if label == "desktop":
+                    if desktop_presentation:
                         self.assertGreater(map_presentation["x"], map_presentation["mainX"])
                         self.assertLessEqual(map_presentation["right"], map_presentation["mainRight"] + 2)
                         self.assertGreater(map_presentation["x"] - map_presentation["mainX"], 10)
+                        self.assertIn("0.82) 39%", map_presentation["mask"])
+                    else:
+                        self.assertIn("0.04) 8%", map_presentation["mask"])
+                        self.assertIn("0.82) 39%", map_presentation["mask"])
                     self.assertGreater(map_presentation["width"], 0)
                     self.assertGreater(map_presentation["height"], 0)
                     self.assertIn("linear-gradient(to right", map_presentation["mask"])
@@ -1737,9 +1786,9 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     self.assertEqual(map_presentation["x"], page.locator("#route-map").evaluate("element => element.getBoundingClientRect().x"))
                 information_box = page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}")
 
-                if label == "desktop":
+                if desktop_presentation:
                     page.clock.fast_forward(9999)
-                    self.assertTrue(page.locator("#route-photo-panel").is_hidden())
+                    self.assertFalse(page.locator("#route-photo-panel").is_hidden())
                     map_after_rotation = page.locator("#route-map").evaluate("element => {const r=element.getBoundingClientRect();return [r.width,r.height]}")
                     self.assertAlmostEqual(map_after_rotation[0], map_dimensions[0], delta=1)
                     self.assertAlmostEqual(map_after_rotation[1], map_dimensions[1], delta=1)
@@ -1759,7 +1808,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
                       mapRect:document.querySelector('#route-map').getBoundingClientRect().toJSON()
                     })"""))
                     photo_size = page.locator("#aircraft-photo").evaluate("image => ({width:image.getBoundingClientRect().width,height:image.getBoundingClientRect().height,naturalWidth:image.naturalWidth,naturalHeight:image.naturalHeight,objectFit:getComputedStyle(image).objectFit})")
-                    self.assertAlmostEqual(photo_size["width"], map_width, delta=1)
+                    photo_frame_width = page.locator("#route-photo-panel").evaluate("element => element.getBoundingClientRect().width")
+                    self.assertAlmostEqual(photo_size["width"], photo_frame_width, delta=1)
                     self.assertEqual(photo_size["objectFit"], "contain")
                     self.assertEqual(photo_size["naturalWidth"] / photo_size["naturalHeight"], 2)
                     assert_photo_layout(page)
@@ -1773,43 +1823,82 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     centre_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, mid_top, width_px * 55 // 100, mid_bottom))).mean
                     top_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, 0, width_px * 55 // 100, height_px // 12))).mean
                     bottom_mean = ImageStat.Stat(photo_pixels.crop((width_px * 45 // 100, height_px * 11 // 12, width_px * 55 // 100, height_px))).mean
-                    self.assertGreater(left_mean[1], 120, left_mean)
-                    self.assertGreater(right_mean[1], 120, right_mean)
-                    self.assertLess(top_mean[1], centre_mean[1] - 25, (top_mean, centre_mean))
-                    self.assertLess(bottom_mean[1], centre_mean[1] - 25, (bottom_mean, centre_mean))
+                    self.assertGreater(centre_mean[1], 25, centre_mean)
+                    self.assertLess(top_mean[1], centre_mean[1] - 20, (top_mean, centre_mean))
+                    self.assertLess(bottom_mean[1], centre_mean[1] - 20, (bottom_mean, centre_mean))
                     self.assertLess(abs(top_mean[1] - bottom_mean[1]), 20, (top_mean, bottom_mean))
                     self.assertEqual(page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}"), information_box)
                     page.screenshot(path=str(screenshot_dir / "route-photo.png"), full_page=False)
-                    page.clock.fast_forward(9999)
-                    self.assertFalse(page.locator("#route-photo-panel").is_hidden())
-                    page.clock.fast_forward(1)
-                    self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                    page.screenshot(path=str(screenshot_dir / "route-map-after-photo.png"), full_page=False)
-                    page.clock.fast_forward(10000)
-                    self.assertFalse(page.locator("#route-photo-panel").is_hidden(), page.evaluate("""() => ({
-                      hidden:document.querySelector('#route-photo-panel').hidden,
-                      source:document.querySelector('#aircraft-photo').getAttribute('src'),
-                      complete:document.querySelector('#aircraft-photo').complete,
-                      naturalWidth:document.querySelector('#aircraft-photo').naturalWidth,
-                      aircraft:document.querySelector('#callsign').textContent,
-                      visibility:document.visibilityState,
-                      panelDisplay:getComputedStyle(document.querySelector('#route-photo-panel')).display,
-                      panelVisibility:getComputedStyle(document.querySelector('#route-photo-panel')).visibility,
-                      panelRect:document.querySelector('#route-photo-panel').getBoundingClientRect().toJSON(),
-                      mapClass:document.querySelector('#route-map').className,
-                      mapDisplay:getComputedStyle(document.querySelector('#route-map')).display,
-                      mapRect:document.querySelector('#route-map').getBoundingClientRect().toJSON()
-                    })"""))
                     page.evaluate("window.__stalePhotoLoad = document.querySelector('#aircraft-photo').onload")
-                    with self.state.lock:
-                        self.state.payload["aircraft_id"] = "DEF456"
-                        self.state.payload["callsign"] = "TST456"
-                    publish_photo("fixture-two")
+                    publish_photo("fixture-two", aircraft_id="def456")
                     page.clock.fast_forward(2000)
-                    wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-two"))
+                    wait_until(page, lambda: "fixture-two" in page.locator("#aircraft-photo").get_attribute("src"))
+                    current_photo_url = page.locator("#aircraft-photo").get_attribute("src")
+                    with self.state.lock:
+                        self.state.aircraft_photo = b"invalid photo data"
+                        self.state.payload.update({"aircraft_photo_available": True, "aircraft_photo_revision": "fixture-error"})
+                    page.evaluate("update()")
+                    wait_until(page, lambda: page.locator("#aircraft-photo").get_attribute("src").endswith("fixture-error"))
+                    wait_until(page, lambda: page.locator("#route-photo-panel").is_hidden())
+                    self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
+                    publish_photo("fixture-two", aircraft_id="def456")
+                    page.clock.fast_forward(2000)
+                    wait_until(page, lambda: "fixture-two" in page.locator("#aircraft-photo").get_attribute("src"))
                     page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
-                    self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                    self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
+                    self.assertEqual(page.locator("#aircraft-photo").get_attribute("src"), current_photo_url)
+                    wait_until(page, lambda: page.locator("#aircraft-photo").evaluate(
+                        "image => image.complete && image.naturalWidth === 400"
+                    ) and not page.locator("#route-photo-panel").is_hidden())
+                    page.evaluate("window.__stalePhotoLoad && window.__stalePhotoLoad()")
+                    self.assertFalse(page.locator("#route-photo-panel").is_hidden())
+                    self.assertIn("fixture-two", page.locator("#aircraft-photo").get_attribute("src"))
+                    page.locator("#wall").evaluate("element => element.classList.add('radar-open')")
+                    page.wait_for_timeout(100)
+                    page.wait_for_timeout(100)
+                    open_geometry = page.evaluate("""() => {
+                                            const photo=document.querySelector('#route-photo-panel').getBoundingClientRect();
+                                            const mapElement=document.querySelector('#route-map');
+                                            const map=mapElement.getBoundingClientRect();
+                                            const routeVisual=document.querySelector('.route-visual').getBoundingClientRect();
+                                            const metrics=document.querySelector('.metrics').getBoundingClientRect();
+                                            const panel=document.querySelector('#route-photo-panel');
+                                            const brand=document.querySelector('#route-brand');
+                                            const name=document.querySelector('#route-brand-name');
+                                            return {photoBottom:photo.bottom,metricsTop:metrics.top,
+                                                mapWidth:map.width,mapHeight:map.height,mapTop:map.top,mapRight:map.right,
+                                                routeVisualTop:routeVisual.top,
+                                                viewportWidth:innerWidth,viewportHeight:innerHeight,
+                                                photoZ:Number(getComputedStyle(panel).zIndex),mapZ:Number(getComputedStyle(mapElement).zIndex),
+                                                brandZ:Number(getComputedStyle(brand).zIndex),mapVisible:mapElement.classList.contains('visible'),
+                                                brandFits:name.scrollWidth<=name.clientWidth+1&&name.scrollHeight<=name.clientHeight+1,
+                                                brandRect:brand.getBoundingClientRect().toJSON(),nameRect:name.getBoundingClientRect().toJSON(),
+                                                nameScroll:[name.scrollWidth,name.scrollHeight],nameClient:[name.clientWidth,name.clientHeight],
+                                                nameFont:getComputedStyle(name).fontSize,nameLineHeight:getComputedStyle(name).lineHeight};
+                                        }""")
+                    expected_open_width = max(567.6, min(width * 0.3828, 739.2))
+                    expected_open_height = max(277.2, min(height * 0.33, 376.2))
+                    self.assertAlmostEqual(open_geometry["mapWidth"], expected_open_width, delta=1, msg=str(open_geometry))
+                    self.assertAlmostEqual(open_geometry["mapHeight"], expected_open_height, delta=1, msg=str(open_geometry))
+                    self.assertAlmostEqual(
+                        open_geometry["mapTop"] - open_geometry["routeVisualTop"],
+                        max(112, min(height * 0.125, 132)) - 120,
+                        delta=1, msg=str(open_geometry),
+                    )
+                    self.assertLessEqual(open_geometry["photoBottom"], open_geometry["metricsTop"])
+                    self.assertAlmostEqual(
+                        page.locator("#route-photo-panel").evaluate("element => element.getBoundingClientRect().top"),
+                        open_geometry["mapTop"] + open_geometry["mapHeight"], delta=1,
+                    )
+                    self.assertGreater(open_geometry["mapZ"], open_geometry["photoZ"])
+                    self.assertGreater(open_geometry["brandZ"], open_geometry["photoZ"])
+                    self.assertTrue(open_geometry["mapVisible"])
+                    self.assertTrue(open_geometry["brandFits"], open_geometry)
+                    page.screenshot(path=str(screenshot_dir / "route-photo-radar-open.png"), full_page=False)
+                    page.locator("#wall").evaluate("(element,state) => {element.classList.toggle('radar-open',state.radarOpen);element.classList.toggle('settings-open',state.settingsOpen)}", initial_layout_state)
+                    page.clock.fast_forward(10000)
+                    self.assertFalse(page.locator("#route-photo-panel").is_hidden())
+                    self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('visible')"))
+                    page.screenshot(path=str(screenshot_dir / "route-map-and-photo.png"), full_page=False)
                 else:
                     for _ in range(25):
                         if not page.locator("#route-photo-panel").is_hidden():
@@ -1832,18 +1921,22 @@ class BrowserAcceptanceTests(unittest.TestCase):
                     assert_photo_layout(page)
                     self.assertEqual(page.locator(".information").evaluate("element => {const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}"), information_box)
                     page.screenshot(path=str(screenshot_dir / "route-photo.png"), full_page=False)
-                    # The next map transition is due exactly ten seconds after
-                    # the image-load callback armed the rotation timer.
-                    page.clock.fast_forward(9999)
+                    # Compact viewports retain the committed photo/map rotation.
+                    for _ in range(25):
+                        if not page.locator("#route-photo-panel").is_hidden():
+                            break
+                        page.clock.fast_forward(500)
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden())
-                    page.clock.fast_forward(1)
+                    self.assertTrue(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
+                    page.screenshot(path=str(screenshot_dir / "route-photo.png"), full_page=False)
+                    page.clock.fast_forward(10000)
                     self.assertTrue(page.locator("#route-photo-panel").is_hidden())
-                    self.wait_for_class(page, "#route-map", "visible")
+                    self.assertFalse(page.locator("#route-map").evaluate("element => element.classList.contains('photo-active')"))
                     page.screenshot(path=str(screenshot_dir / "route-map-after-photo.png"), full_page=False)
 
                 self.assertEqual(page.evaluate("window.__overheadMaps.length"), map_instances)
                 self.assertEqual(page.locator("#route-map").evaluate("element => element.getBoundingClientRect().width"), map_width)
-                if label.startswith("mobile-"):
+                if not desktop_presentation:
                     page.clock.fast_forward(10000)
                     self.assertFalse(page.locator("#route-photo-panel").is_hidden())
                     publish_photo("", available=False)

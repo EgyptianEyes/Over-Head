@@ -1,6 +1,7 @@
 # Over-Head
 
-**Version 1.0.0 (stable)** — the first stable release of Over-Head.
+**Version 1.1.0 (stable)** — improved aircraft-photo sizing and persistent
+photo/map presentation, with release refinements to branding and responsive fit.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -38,10 +39,14 @@ The main display shows:
 
 Airline text and a loaded wordmark use the same fixed card-level brand slot, so
 the identity position does not move when the representation changes. The route
-map remains in its established desktop position and retains its asymmetric
-horizontal feather. On mobile, the map frame uses the full route-visual width
-with a symmetric horizontal feather; the vertical feather and photo
-presentation are unchanged. Metric cards reserve space for all 30-, 60- and
+desktop map and airline branding retain their established positions; the map
+retains its asymmetric horizontal feather. Aircraft photos remain visible beside the
+map in the lower route-visual area, beneath flight text, branding and map, and
+above the metrics. On desktop the photograph uses the available space below the
+map while preserving its source aspect ratio; its expanded vertical feather
+blends the image edges into the display background. On mobile, the map frame uses the full
+route-visual width with a symmetric horizontal feather, and the existing mobile
+photo layout is preserved. Metric cards reserve space for all 30-, 60- and
 90-second history rows. Status appears as the radar panel's final row, beneath
 the tracking controls, rather than as an additional content row. On mobile,
 ABOUT appears at the left and the application version at the right on the same
@@ -405,11 +410,11 @@ shown instead when known; otherwise the branding area remains empty.
 
 Text branding is measured using its actual rendered width. Short operator names
 retain the prominent established size; longer names use the largest size that fits
-the available branding box, down to a readable desktop/mobile minimum. Measurement
-runs when the aircraft changes and when the branding container or viewport changes.
-Exceptionally long names use a bounded single-line ellipsis at the minimum size,
-with the complete value retained as the element title. SVG wordmark sizing is
-unchanged.
+the available branding box, down to a readable desktop/mobile minimum. Exceptionally
+long names wrap within the branding box and are measured against its height as well,
+so the final line is not clipped; smaller fallback sizes are used only when needed.
+Measurement runs when the aircraft changes and when the branding container or
+viewport changes. SVG wordmark sizing is unchanged.
 
 Successful wordmarks and the airline index are cached in:
 
@@ -440,8 +445,8 @@ The map:
 
 With the radar open, its responsive map dimensions are preserved and its horizontal
 position is shifted right. The full route map and aircraft photo reuse the same
-frame and mask, while tile treatment remains separate from the map-container
-feather.
+route visual but occupy separate areas with their own frames and masks; tile
+treatment remains separate from the map-container feather.
 When the radar is closed, the map uses the extra horizontal space without
 increasing its height, moves upward slightly, and uses a tighter vertical route
 fit. Its container edges are blended into the main panel so there is no visible
@@ -474,20 +479,27 @@ airline branding. Radar-open and Settings-open positioning is kept separate.
 
 Double-clicking the display also toggles browser full screen.
 
-## Automatic radar, commentary and photograph rotation
+## Radar, commentary and aircraft photographs
 
 When available, radar and aircraft commentary keep their existing presentation
-rotation. The route map and selected aircraft photograph use the same map frame.
-When displayed, the photograph replaces the map rather than appearing as an
-overlay. It is scaled proportionally with `contain`; a dark matte fills any
-unused area, and a pronounced four-edge feather blends it into the panel. On
-desktop the photograph is composed farther to the right while preserving its
-aspect ratio; mobile keeps the centred composition. The on-image credit
-identifies Airport-data.com via ADSBDB. After a valid photograph loads, the map
-and photo alternate every 10 seconds. A missing, rejected or failed-to-load
-photograph leaves the map visible, and changing the selected aircraft resets
-the alternation. Image loading and presentation rotation do not request
-additional aircraft-position observations.
+rotation. The route map and selected aircraft photograph occupy separate areas
+of the route visual and remain visible together when a photograph is available.
+The photograph is scaled proportionally with `contain`; a transparent
+background and vertical feather blend its edges into the display. On desktop,
+the photograph uses the available space below the map while preserving its
+source aspect ratio; mobile keeps the centred composition. The on-image credit
+identifies Airport-data.com via ADSBDB. A missing, rejected or failed-to-load
+photograph leaves the route map visible. Changing the selected aircraft clears
+the old photograph while the new aircraft's image is resolved. Image loading and
+presentation do not request additional aircraft-position observations.
+
+ADSBDB metadata provides a full-photo URL and a thumbnail URL, which are
+alternative resolutions for the aircraft's single supplied photograph; it does
+not provide a collection of distinct photographs to rotate. The application
+uses the full photo when available, otherwise the thumbnail, and caches the
+selected image locally. It therefore keeps that photograph continuously visible
+beside the route map rather than alternating it with the map. No additional
+provider requests are introduced for display or rotation.
 
 ## Flight snapshots
 
