@@ -150,7 +150,7 @@
         </tbody></table></div>
         <p>The original callsign sequence is attempted before an eligible leading-zero alternative. The alternative applies only to a callsign shaped as an alphabetic prefix followed by a numeric flight number; suffix-bearing forms are not rewritten. For example, <code>AMX008</code> can be retried as <code>AMX8</code>. The displayed aircraft callsign is not modified.</p>
         <p>Route responses are normalised from supported airport objects or airport-code pairs. Missing airport names, coordinates and country metadata can be resolved from the local OurAirports dataset. ADSBDB is not a route provider. A route is cached against normalised callsign plus registration; a matching registration entry may be considered where an exact identity key is absent. Positive entries last 900 seconds, and every reuse is rechecked against the current aircraft position. A cache entry does not override validation.</p>
-        <p>When no trustworthy candidate is available, the heading displays <code>ROUTE UNAVAILABLE</code>. Route unavailable means no usable validated candidate was obtained; geographic rejection means a candidate existed but did not satisfy the independent checks. These outcomes are distinguishable in route diagnostics.</p>
+        <p>When no trustworthy candidate is available, the heading displays <code>ROUTE UNKNOWN</code>. This means no usable validated route was obtained; geographic rejection means a candidate existed but did not satisfy the independent checks. These outcomes are distinguishable in route diagnostics.</p>
         <details><summary>Worked investigation: why a route is unavailable</summary>
           <p><strong>Illustrative case, not a production record.</strong> A selected aircraft has a valid live position but no route cache entry. <code>update_state</code> first checks a positive route cache; an entry is accepted only when younger than 900 seconds and valid against the current position. Otherwise <code>FlightRouteStore.get</code> serialises the identity lookup and checks <code>retry_status</code>. If eligible, it checks configured FlightAware first, then ADSB.lol standing route, routeset and position-aware route, in that order. For each free source, the original callsign sequence precedes an eligible leading-zero alternative.</p>
           <p>One HTTP success is not a route success. An empty body, empty object, or response that does not yield a supported airport pair records no usable data and proceeds to the next eligible source. A valid pair is normalised from airport objects or supported code-pair fields. Unknown/missing airport codes cannot make a pair; code-only pairs are looked up in the local OurAirports dataset. Validation requires coordinates for both endpoints and a valid current aircraft position. No coordinate is invented if metadata is absent.</p>
@@ -198,7 +198,7 @@ python route_failures.py --config config.json --csv route-failures.csv</pre>
         <details><summary>Interpreting a report: sanitised illustrative example</summary>
           <pre>Route investigation: AMX008 / XA-ABC / ABC123
 Operating date (UTC): 2026-11-24
-Status: unresolved; route: ROUTE UNAVAILABLE
+Status: unresolved; route: ROUTE UNKNOWN
 Resolution began: 2026-11-24T12:00:00+00:00
 Aircraft last observed: 2026-11-24T11:59:58+00:00
 Chronological history:

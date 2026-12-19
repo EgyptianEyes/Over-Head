@@ -3454,7 +3454,7 @@ PAGE = b"""<!doctype html>
       const prefix='Over-Head '+String.fromCodePoint(0x2708,0xFE0F);
       const hasAircraft=Boolean(d&&d.aircraft_id);
       if(!hasAircraft){ document.title=prefix; return; }
-    const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE';
+    const origin=String(d.origin||'ROUTE UNKNOWN').trim().toUpperCase()||'ROUTE UNKNOWN';
     const destination=String(d.destination||'').trim().toUpperCase();
     document.title=prefix+' '+(destination?origin+' to '+destination:origin);
     }
@@ -4308,7 +4308,7 @@ PAGE = b"""<!doctype html>
       renderDestinationSummary(d,hasAircraft);
       if(!hasAircraft){ heading.textContent=''; return; }
       if(routePending)return;
-    if(!routeKnown){ heading.textContent='ROUTE UNAVAILABLE'; return; }
+    if(!routeKnown){ heading.textContent='ROUTE UNKNOWN'; return; }
       const airport=(side,code,country,available,revision)=>{
         const svg=document.createElementNS(svgNS,'svg'); svg.setAttribute('class','route-airport'); svg.setAttribute('viewBox','0 0 150 100'); svg.setAttribute('role','img'); svg.setAttribute('aria-label',String(code||''));
         const makeText=className=>{ const element=document.createElementNS(svgNS,'text'); element.setAttribute('class',className); element.setAttribute('x','75'); element.setAttribute('y','90'); element.setAttribute('text-anchor','middle'); element.setAttribute('font-family','Segoe UI,Arial,sans-serif'); element.setAttribute('font-size','112'); element.setAttribute('font-weight','800'); element.setAttribute('letter-spacing','-4'); element.setAttribute('textLength','144'); element.setAttribute('lengthAdjust','spacingAndGlyphs'); element.textContent=String(code||''); return element; };

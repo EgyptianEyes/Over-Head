@@ -1,7 +1,9 @@
 # Over-Head
 
-**Version 1.2.1 (stable)** — maintenance release refining the adjustable
-desktop map and photograph layout.
+**Version 1.2.2 (stable)** — patch release clarifying unknown routes as
+**ROUTE UNKNOWN** and excluding an unreliable position-aware route lookup from
+normal resolution. The adjusted desktop map/photo layout and 30-second
+geographic, 15-second automatic-tracking and 45-second commentary timings remain.
 
 This release includes provider resilience and bounded failure/recovery
 diagnostics, shared request budgets for geographic and targeted aircraft
@@ -85,7 +87,7 @@ Over-Head ✈️ TFS to NCL
 ```
 
 If an aircraft is present but its route is unknown, the title uses
-`ROUTE UNAVAILABLE`. With no aircraft it simply shows `Over-Head ✈️`.
+`ROUTE UNKNOWN`. With no aircraft it simply shows `Over-Head ✈️`.
 
 
 ## Mobile view
@@ -307,7 +309,7 @@ Concurrent lookups for the same registration (or, without one, the same cache
 identity) are serialized; unrelated identities can resolve concurrently.
 
 When no trustworthy route is available, the heading remains a regular-weight,
-muted `ROUTE UNAVAILABLE`. Over-Head does not invent departure, arrival or remaining
+muted `ROUTE UNKNOWN`. Over-Head does not invent departure, arrival or remaining
 flight times. These are Over-Head's own caches and cooldowns; they are not
 provider HTTP caching headers or a claim about upstream cache policy.
 

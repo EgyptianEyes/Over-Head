@@ -420,7 +420,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"operator-badge", PAGE)
 
     def test_unknown_route_has_muted_placeholder(self):
-        self.assertIn(b"heading.textContent='ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"heading.textContent='ROUTE UNKNOWN'", PAGE)
         self.assertIn(b"route-unknown", PAGE)
 
     def test_route_flags_fill_airport_letters(self):
@@ -1209,7 +1209,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_unknown_route_is_always_regular_weight(self):
         self.assertIn(b".callsign.route-unknown { color:var(--muted); font-weight:400; letter-spacing:0; }", PAGE)
-        self.assertIn(b"heading.textContent='ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"heading.textContent='ROUTE UNKNOWN'", PAGE)
 
     def test_altitude_uses_red_amber_green_bands(self):
         self.assertIn(b"--green:#54d889", PAGE)
@@ -1368,7 +1368,7 @@ class OverHeadTests(unittest.TestCase):
 
     def test_browser_title_fallbacks_are_explicit(self):
         self.assertIn(b"if(!hasAircraft){ document.title=prefix; return; }", PAGE)
-        self.assertIn(b"const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"const origin=String(d.origin||'ROUTE UNKNOWN').trim().toUpperCase()||'ROUTE UNKNOWN'", PAGE)
         self.assertIn(b"const destination=String(d.destination||'').trim().toUpperCase()", PAGE)
         self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
 
@@ -1510,7 +1510,7 @@ class OverHeadTests(unittest.TestCase):
         self.assertNotIn(b"+' - '+callsign", PAGE)
 
     def test_browser_title_unknown_route_uses_unavailable_label(self):
-        self.assertIn(b"const origin=String(d.origin||'ROUTE UNAVAILABLE').trim().toUpperCase()||'ROUTE UNAVAILABLE'", PAGE)
+        self.assertIn(b"const origin=String(d.origin||'ROUTE UNKNOWN').trim().toUpperCase()||'ROUTE UNKNOWN'", PAGE)
         self.assertIn(b"document.title=prefix+' '+(destination?origin+' to '+destination:origin)", PAGE)
 
     def test_baw703_bodrum_to_heathrow_is_accepted_near_heathrow(self):
@@ -3034,7 +3034,7 @@ class VisitorSessionTests(unittest.TestCase):
     def test_about_page_is_static_versioned_and_does_not_create_a_visitor_session(self):
         from version import APP_VERSION as AUTHORITATIVE_VERSION
 
-        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.1")
+        self.assertEqual(AUTHORITATIVE_VERSION, "1.2.2")
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
         provider_calls = []
         with patch.object(monitor, "fetch_aircraft", side_effect=lambda *args, **kwargs: provider_calls.append(args)):
@@ -3061,7 +3061,7 @@ class VisitorSessionTests(unittest.TestCase):
         footer = PAGE[PAGE.index(b"<footer><span class=\"footer-credits\""):]
         self.assertIn(b'href="/about">ABOUT</a>', footer)
         self.assertEqual(monitor.APP_VERSION, AUTHORITATIVE_VERSION)
-        self.assertIn(b"Over-Head v1.2.1", footer)
+        self.assertIn(b"Over-Head v1.2.2", footer)
         self.assertIn(f"Over-Head v{AUTHORITATIVE_VERSION}".encode(), footer)
         self.assertEqual(PAGE.count(b"Over-Head v"), 1)
 
